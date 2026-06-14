@@ -1,0 +1,8 @@
+{
+  "_comment": "Lemon Squeezy store details. Fill these in after creating products. Per-pack store URL + productId go in each pack's wallpaper.json.",
+  "bundle": {
+    "productId": null,
+    "price": "£4.99",
+    "store": ""
+  }
+}

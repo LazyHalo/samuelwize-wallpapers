@@ -49,6 +49,11 @@ function readPack(dir, source) {
       thumbnail: resolveOpt(raw.thumbnail),
       preview: resolveOpt(raw.preview),
       settings: Array.isArray(raw.settings) ? raw.settings : [],
+      // Monetization (paid packs). locked packs require a valid license to apply.
+      locked: raw.locked === true,
+      price: raw.price || '',
+      store: raw.store || '',          // Lemon Squeezy checkout URL
+      productId: raw.productId != null ? raw.productId : null, // LS product/variant id to match a license
       source: source || 'builtin',
     },
   };

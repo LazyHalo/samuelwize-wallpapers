@@ -85,6 +85,11 @@
   .banner button{background:transparent;border:1px solid var(--gold);color:#f0d89a;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer}
   .banner.update{background:#16242e;border-color:#7fb0ff;color:#bcd8ff}
   .banner.update button{border-color:#7fb0ff;color:#bcd8ff}
+  .lockbadge{position:absolute;top:10px;left:10px;background:rgba(0,0,0,.72);color:var(--gold);border:1px solid var(--gold);font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;letter-spacing:.3px}
+  .keywrap{display:none;flex-direction:column;gap:7px;margin-top:9px}
+  .keywrap.open{display:flex}
+  .keywrap input{background:#1a170f;color:var(--bone);border:1px solid var(--card-edge);border-radius:7px;padding:8px 9px;font:inherit;font-size:12.5px}
+  .keymsg{font-size:12px;min-height:14px}
   footer{margin-top:30px;color:var(--muted);font-size:11.5px;line-height:1.6}
   .pref{display:flex;align-items:center;gap:8px;color:var(--bone);font-size:12.5px;margin-bottom:9px;cursor:pointer}
   .pref input{accent-color:var(--gold);width:15px;height:15px}
@@ -94,6 +99,7 @@
 <body>
   <div id="conflict" class="banner" style="display:none"></div>
   <div id="update" class="banner update" style="display:none"></div>
+  <div id="bundle" class="banner" style="display:none"></div>
   <header>
     <div class="brand"><img src="../build/icon.png" alt="" class="logo" /><h1>SamuelWize Wallpapers</h1><span class="ver" id="ver"></span></div>
     <div class="hdr-right">
@@ -128,10 +134,40 @@
     if (p.active) { const b=document.createElement('div'); b.className='badge'; b.textContent='ACTIVE'; thumb.appendChild(b); }
     const tag = document.createElement('div'); tag.className='tag';
     tag.textContent = p.interactive ? 'interactive' : p.type; thumb.appendChild(tag);
+    if (p.locked && !p.unlocked) {
+      const lk = document.createElement('div'); lk.className='lockbadge';
+      lk.textContent = 'LOCKED' + (p.price ? ' · ' + p.price : '');
+      thumb.appendChild(lk);
+    }
 
     const body = document.createElement('div'); body.className='body';
     const name = document.createElement('div'); name.className='name'; name.textContent = p.name;
     const desc = document.createElement('div'); desc.className='desc'; desc.textContent = p.description || '';
+
+    // Locked (paid) pack not yet unlocked: show purchase + license-key entry instead of Apply.
+    if (p.locked && !p.unlocked) {
+      const buyRow = document.createElement('div'); buyRow.className='row';
+      const buy = document.createElement('button'); buy.className='apply';
+      buy.textContent = 'Unlock' + (p.price ? ' ' + p.price : '');
+      buy.onclick = () => { if (p.store) window.wallpaperApp.checkout(p.store); else alert('Store link not set up yet.'); };
+      const keyBtn = document.createElement('button'); keyBtn.className='play'; keyBtn.textContent='Have a key?';
+      const keyWrap = document.createElement('div'); keyWrap.className='keywrap';
+      keyBtn.onclick = () => keyWrap.classList.toggle('open');
+      buyRow.append(buy, keyBtn);
+      const input = document.createElement('input'); input.type='text'; input.placeholder='Paste your license key';
+      const act = document.createElement('button'); act.className='apply'; act.textContent='Activate';
+      const msg = document.createElement('div'); msg.className='keymsg';
+      act.onclick = async () => {
+        act.textContent='Checking…'; act.disabled=true; msg.textContent=''; msg.style.color='var(--muted)';
+        const r = await window.wallpaperApp.activateLicense(input.value);
+        if (r && r.ok) { msg.style.color='var(--gold)'; msg.textContent='Unlocked! ✓'; setTimeout(render, 700); }
+        else { msg.style.color='#e0a0a0'; msg.textContent=(r && r.error) || 'Invalid key.'; act.textContent='Activate'; act.disabled=false; }
+      };
+      keyWrap.append(input, act, msg);
+      body.append(name, desc, buyRow, keyWrap);
+      el.append(thumb, body);
+      return el;
+    }
     const onLine = document.createElement('div'); onLine.className='desc'; onLine.style.color='var(--gold)';
     if (p.onScreens && p.onScreens.length) onLine.textContent = 'On: ' + p.onScreens.join(', ');
 
@@ -228,6 +264,20 @@
     empty.style.display='none';
     countEl.textContent = packs.length + ' pack' + (packs.length===1?'':'s');
     packs.forEach(p => grid.appendChild(card(p, disp.displays)));
+    renderBundle(packs);
+  }
+
+  async function renderBundle(packs){
+    const el = document.getElementById('bundle');
+    const lockedRemaining = packs.some(p => p.locked && !p.unlocked);
+    let b = null; try { b = await window.wallpaperApp.getBundle(); } catch (e) {}
+    if (!lockedRemaining || !b || !b.store) { el.style.display='none'; return; }
+    el.innerHTML = '';
+    const span = document.createElement('span');
+    span.textContent = 'Unlock every locked wallpaper' + (b.price ? ' for ' + b.price : '') + ' — one purchase.';
+    const btn = document.createElement('button'); btn.textContent = 'Unlock all';
+    btn.onclick = () => window.wallpaperApp.checkout(b.store);
+    el.append(span, btn); el.style.display = 'flex';
   }
 
   function renderScreens({ displays }){

@@ -1,0 +1,13 @@
+{
+  "id": "locked-sample",
+  "name": "Secret Pack (sample)",
+  "type": "static",
+  "entry": "thumb.png",
+  "thumbnail": "thumb.png",
+  "author": "SamuelWize",
+  "description": "A locked sample pack used to test the buy/unlock flow. Delete before release.",
+  "locked": true,
+  "price": "£2.99",
+  "store": "",
+  "productId": 999999
+}

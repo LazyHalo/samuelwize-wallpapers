@@ -1,10 +1,16 @@
-const { app, BrowserWindow, Tray, Menu, globalShortcut, screen, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, Tray, Menu, globalShortcut, screen, ipcMain, dialog, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { execFile } = require('child_process');
 const { pathToFileURL } = require('url');
 const { autoUpdater } = require('electron-updater');
 const registry = require('./core/registry');
+const license = require('./core/license');
+
+// Store / monetization config (the "unlock everything" bundle). Per-pack store details
+// live in each pack's wallpaper.json (locked/price/store/productId).
+let STORE = { bundle: { productId: null, price: '', store: '' } };
+try { STORE = JSON.parse(fs.readFileSync(path.join(__dirname, 'store-config.json'), 'utf8')); } catch (e) {}
 
 const APP_DIR = __dirname;
 const ICON = path.join(APP_DIR, 'build', 'icon.png');
@@ -44,6 +50,21 @@ function getPacks() {
   return packs;
 }
 function getPack(id) { return getPacks().find((p) => p.id === id) || null; }
+
+// --- licensing / paid packs -------------------------------------------------
+function bundleProductId() { return STORE && STORE.bundle ? STORE.bundle.productId : null; }
+function licenseMatches(lic, productId) {
+  if (productId == null) return false;
+  return lic.productId === productId || lic.variantId === productId;
+}
+// A pack is unlocked if it isn't locked, or a stored license matches its productId
+// (or the "unlock everything" bundle productId).
+function isUnlocked(pack) {
+  if (!pack || !pack.locked) return true;
+  const lics = config.licenses || [];
+  const bid = bundleProductId();
+  return lics.some((l) => licenseMatches(l, pack.productId) || (bid != null && licenseMatches(l, bid)));
+}
 
 // --- displays ---------------------------------------------------------------
 function listDisplays() {
@@ -163,6 +184,7 @@ function renderWallpapers() {
     if (!packId) continue;
     const pack = getPack(packId);
     if (!pack) { console.warn('[wallpaper] display', disp.id, 'has unknown pack', packId); continue; }
+    if (pack.locked && !isUnlocked(pack)) { console.warn('[wallpaper] display', disp.id, 'pack locked, skipping', packId); continue; }
     createWallpaperWindow(pack, disp);
     n++;
   }
@@ -181,7 +203,9 @@ function resolveTargetIds(target) {
 
 // Assign a pack to the current (or given) apply target, then re-render.
 function assignPack(id, target) {
-  if (!getPack(id)) { console.warn('[wallpaper] unknown pack:', id); return false; }
+  const pack = getPack(id);
+  if (!pack) { console.warn('[wallpaper] unknown pack:', id); return false; }
+  if (pack.locked && !isUnlocked(pack)) { console.warn('[store] locked pack, not applied:', id); return false; }
   config.displayPacks = config.displayPacks || {};
   for (const did of resolveTargetIds(target === undefined ? (config.targetDisplay || 'all') : target)) {
     config.displayPacks[did] = id;
@@ -431,6 +455,7 @@ ipcMain.handle('wallpapers:list', () => getPacks().map((p) => {
     thumbnail: p.thumbnail ? pathToFileURL(p.thumbnail).href : null,
     preview: p.preview ? pathToFileURL(p.preview).href : null,
     onScreens, active: onScreens.length > 0,
+    locked: !!p.locked, unlocked: isUnlocked(p), price: p.price || '', store: p.store || '',
   };
 }));
 ipcMain.handle('wallpapers:getActive', () => primaryPackId());
@@ -482,6 +507,24 @@ ipcMain.handle('app:setAutostart', (_e, on) => { setAutostart(on); refreshTray()
 ipcMain.handle('app:setAutoPause', (_e, on) => { config.autoPause = !!on; saveConfig(); updateAutoPause(); refreshTray(); return config.autoPause; });
 ipcMain.handle('app:conflicts', () => detectConflicts());
 ipcMain.handle('app:getVersion', () => app.getVersion());
+// --- store / licensing IPC --------------------------------------------------
+ipcMain.handle('store:bundle', () => (STORE && STORE.bundle) || { productId: null, price: '', store: '' });
+ipcMain.handle('store:checkout', (_e, url) => { if (url) shell.openExternal(String(url)); return true; });
+ipcMain.handle('license:activate', async (_e, key) => {
+  const res = await license.validateAndActivate(key, 'SamuelWize Wallpapers');
+  if (!res.ok) return { ok: false, error: res.error };
+  config.licenses = config.licenses || [];
+  const k = String(key).trim();
+  if (!config.licenses.some((l) => l.key === k)) {
+    config.licenses.push({ key: k, productId: res.productId, variantId: res.variantId, instanceId: res.instanceId, ts: Date.now() });
+    saveConfig();
+  }
+  refreshTray();
+  notifyLauncher();
+  // Report which packs this unlocked.
+  const unlocked = getPacks().filter((p) => p.locked && isUnlocked(p)).map((p) => p.id);
+  return { ok: true, unlocked };
+});
 ipcMain.handle('app:getUpdateStatus', () => updateState);
 ipcMain.handle('app:checkForUpdates', () => { checkForUpdatesManual(); return updateState; });
 ipcMain.handle('app:restartToUpdate', () => { quitAndInstall(); return true; });
