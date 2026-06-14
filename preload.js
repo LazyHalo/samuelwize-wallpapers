@@ -5,6 +5,7 @@ contextBridge.exposeInMainWorld('wallpaperApp', {
   list: () => ipcRenderer.invoke('wallpapers:list'),
   getActive: () => ipcRenderer.invoke('wallpapers:getActive'),
   apply: (id) => ipcRenderer.invoke('wallpapers:apply', id),
+  clearDisplay: (displayId) => ipcRenderer.invoke('wallpapers:clearDisplay', displayId),
   playWindow: (id) => ipcRenderer.invoke('wallpapers:playWindow', id),
   getSettings: (id) => ipcRenderer.invoke('wallpapers:getSettings', id),
   setSetting: (id, key, value) => ipcRenderer.invoke('wallpapers:setSetting', id, key, value),
@@ -12,10 +13,10 @@ contextBridge.exposeInMainWorld('wallpaperApp', {
   setDesktopWallpaper: (id) => ipcRenderer.invoke('wallpapers:setDesktopWallpaper', id),
   listDisplays: () => ipcRenderer.invoke('displays:list'),
   selectDisplay: (value) => ipcRenderer.invoke('displays:select', value),
-  onActiveChanged: (cb) => {
-    const handler = (_e, id) => cb(id);
-    ipcRenderer.on('wallpapers:active-changed', handler);
-    return () => ipcRenderer.removeListener('wallpapers:active-changed', handler);
+  onChanged: (cb) => {
+    const handler = () => cb();
+    ipcRenderer.on('wallpapers:changed', handler);
+    return () => ipcRenderer.removeListener('wallpapers:changed', handler);
   },
 });
 

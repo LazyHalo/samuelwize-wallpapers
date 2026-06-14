@@ -29,6 +29,17 @@
   .screensel{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12.5px}
   .screensel select{background:#1a170f;color:var(--bone);border:1px solid var(--card-edge);border-radius:8px;padding:6px 9px;font:inherit;font-size:12.5px;cursor:pointer}
   .screensel select:hover{border-color:var(--gold)}
+  .screens{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:22px}
+  .mon{background:var(--card);border:1px solid var(--card-edge);border-radius:10px;padding:10px 12px;min-width:190px;cursor:pointer;transition:border-color .12s}
+  .mon:hover{border-color:var(--gold)}
+  .mon.tgt{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
+  .mon-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .mon-name{font-size:12.5px;font-weight:600;color:var(--bone)}
+  .mon-res{font-size:11px;color:var(--muted)}
+  .mon-pack{margin-top:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--gold)}
+  .mon-pack.none{color:var(--muted)}
+  .mon-clear{background:transparent;border:1px solid var(--card-edge);color:var(--muted);border-radius:6px;padding:2px 7px;font-size:12px;cursor:pointer}
+  .mon-clear:hover{border-color:var(--gold);color:var(--gold)}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
   .card{
     background:var(--card);border:1px solid var(--card-edge);border-radius:12px;overflow:hidden;
@@ -77,11 +88,12 @@
     <div class="brand"><img src="../build/icon.png" alt="" class="logo" /><h1>SamuelWize Wallpapers</h1></div>
     <div class="hdr-right">
       <span class="sub" id="count"></span>
-      <label class="screensel">Screen <select id="screen"></select></label>
+      <label class="screensel">Apply to <select id="screen"></select></label>
       <button id="addImg" class="addbtn">+ Add image</button>
     </div>
   </header>
-  <div class="sub">Pick a wallpaper to apply it behind your desktop icons. Click <b>Play</b> to open it in a window with full controls.</div>
+  <div class="sub">Set <b>Apply to</b> a screen (or All), then click <b>Apply</b> on a wallpaper — each screen can show a different one. Click a screen card below to target it.</div>
+  <div class="screens" id="screens"></div>
   <div class="grid" id="grid"></div>
   <div class="empty" id="empty" style="display:none">No wallpaper packs found in <code>wallpapers/</code>.</div>
   <footer>
@@ -92,7 +104,6 @@
   const grid = document.getElementById('grid');
   const empty = document.getElementById('empty');
   const countEl = document.getElementById('count');
-  let activeId = null;
 
   function card(p){
     const el = document.createElement('div');
@@ -110,9 +121,10 @@
     const body = document.createElement('div'); body.className='body';
     const name = document.createElement('div'); name.className='name'; name.textContent = p.name;
     const desc = document.createElement('div'); desc.className='desc'; desc.textContent = p.description || '';
+    const onLine = document.createElement('div'); onLine.className='desc'; onLine.style.color='var(--gold)';
+    if (p.onScreens && p.onScreens.length) onLine.textContent = 'On: ' + p.onScreens.join(', ');
     const row = document.createElement('div'); row.className='row';
-    const apply = document.createElement('button'); apply.className='apply';
-    apply.textContent = p.active ? 'Applied' : 'Apply'; apply.disabled = !!p.active;
+    const apply = document.createElement('button'); apply.className='apply'; apply.textContent='Apply';
     apply.onclick = async () => { apply.textContent='Applying…'; await window.wallpaperApp.apply(p.id); };
     row.appendChild(apply);
     if (p.interactive){
@@ -126,7 +138,9 @@
       dt.onclick = async () => { await window.wallpaperApp.setDesktopWallpaper(p.id); const t=dt.textContent; dt.textContent='Set ✓'; setTimeout(()=>dt.textContent=t,1200); };
       row.appendChild(dt);
     }
-    body.append(name, desc, row);
+    body.append(name, desc);
+    if (onLine.textContent) body.append(onLine);
+    body.append(row);
 
     if (p.hasSettings){
       const panel = document.createElement('div'); panel.className='settings';
@@ -178,9 +192,13 @@
     }
   }
 
+  const screensEl = document.getElementById('screens');
+  const screenSel = document.getElementById('screen');
+
   async function render(){
-    const packs = await window.wallpaperApp.list();
-    activeId = await window.wallpaperApp.getActive();
+    const [packs, disp] = await Promise.all([window.wallpaperApp.list(), window.wallpaperApp.listDisplays()]);
+    renderTargetSelect(disp);
+    renderScreens(disp);
     grid.innerHTML = '';
     if (!packs.length){ empty.style.display='block'; countEl.textContent=''; return; }
     empty.style.display='none';
@@ -188,23 +206,42 @@
     packs.forEach(p => grid.appendChild(card(p)));
   }
 
-  async function populateScreens(){
-    const sel = document.getElementById('screen');
-    const { displays, target } = await window.wallpaperApp.listDisplays();
-    sel.innerHTML = '';
-    const opts = [{ value:'all', label:'All screens' }, { value:'primary', label:'Primary screen' }];
-    for (const d of displays) opts.push({ value:String(d.id), label:`${d.label}${d.primary?' (primary)':''} — ${d.width}×${d.height}` });
-    for (const o of opts){ const el=document.createElement('option'); el.value=o.value; el.textContent=o.label; if(String(target)===o.value) el.selected=true; sel.appendChild(el); }
-    sel.onchange = () => { let v = sel.value; if(/^\d+$/.test(v)) v = parseInt(v,10); window.wallpaperApp.selectDisplay(v); };
+  function renderTargetSelect({ displays, target }){
+    screenSel.innerHTML = '';
+    const opts = [{ value:'all', label:'All screens' }];
+    for (const d of displays) opts.push({ value:String(d.id), label:`${d.label}${d.primary?' (primary)':''}` });
+    for (const o of opts){ const el=document.createElement('option'); el.value=o.value; el.textContent=o.label; if(String(target)===o.value) el.selected=true; screenSel.appendChild(el); }
+    screenSel.onchange = () => { let v = screenSel.value; if(/^\d+$/.test(v)) v = parseInt(v,10); window.wallpaperApp.selectDisplay(v).then(render); };
+  }
+
+  function renderScreens({ displays, target }){
+    screensEl.innerHTML = '';
+    for (const d of displays){
+      const mon = document.createElement('div'); mon.className = 'mon' + (String(target)===String(d.id) ? ' tgt' : '');
+      mon.title = 'Click to target this screen for Apply';
+      const top = document.createElement('div'); top.className='mon-top';
+      const nm = document.createElement('div'); nm.className='mon-name'; nm.textContent = d.label + (d.primary?' (primary)':'');
+      const res = document.createElement('div'); res.className='mon-res'; res.textContent = d.width + '×' + d.height;
+      top.append(nm, res);
+      const pk = document.createElement('div'); pk.className = 'mon-pack' + (d.packName ? '' : ' none');
+      const lbl = document.createElement('span'); lbl.textContent = d.packName || 'Not set'; pk.append(lbl);
+      if (d.packName){
+        const x = document.createElement('button'); x.className='mon-clear'; x.textContent='✕'; x.title='Clear this screen';
+        x.onclick = async (e) => { e.stopPropagation(); await window.wallpaperApp.clearDisplay(d.id); };
+        pk.append(x);
+      }
+      mon.append(top, pk);
+      mon.onclick = () => window.wallpaperApp.selectDisplay(d.id).then(render);
+      screensEl.appendChild(mon);
+    }
   }
 
   document.getElementById('addImg').onclick = async () => {
     const id = await window.wallpaperApp.addImage();
     if (id) await render();
   };
-  populateScreens();
 
-  window.wallpaperApp.onActiveChanged(() => render());
+  window.wallpaperApp.onChanged(() => render());
   render();
 </script>
 </body>
