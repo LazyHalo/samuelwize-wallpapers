@@ -320,7 +320,7 @@ ipcMain.handle('wallpapers:list', () => getPacks().map((p) => {
   };
 }));
 ipcMain.handle('wallpapers:getActive', () => primaryPackId());
-ipcMain.handle('wallpapers:apply', (_e, id) => assignPack(id));
+ipcMain.handle('wallpapers:apply', (_e, id, target) => assignPack(id, target));
 ipcMain.handle('wallpapers:clearDisplay', (_e, displayId) => { clearDisplay(displayId); return true; });
 ipcMain.handle('wallpapers:playWindow', (_e, id) => { playInWindow(id); return true; });
 ipcMain.handle('wallpapers:getSettings', (_e, id) => {

@@ -4,7 +4,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('wallpaperApp', {
   list: () => ipcRenderer.invoke('wallpapers:list'),
   getActive: () => ipcRenderer.invoke('wallpapers:getActive'),
-  apply: (id) => ipcRenderer.invoke('wallpapers:apply', id),
+  apply: (id, target) => ipcRenderer.invoke('wallpapers:apply', id, target),
   clearDisplay: (displayId) => ipcRenderer.invoke('wallpapers:clearDisplay', displayId),
   playWindow: (id) => ipcRenderer.invoke('wallpapers:playWindow', id),
   getSettings: (id) => ipcRenderer.invoke('wallpapers:getSettings', id),
