@@ -1,14 +1,15 @@
 {
-  "name": "streetforce-desktop",
-  "productName": "SamuelWize STREET FORCE",
+  "name": "samuelwize-wallpapers",
+  "productName": "SamuelWize Wallpapers",
   "version": "0.1.0",
-  "description": "A living, playable 16-bit arcade desktop - ambient wallpaper you click into and play.",
+  "description": "Standalone launcher for live, interactive desktop wallpapers — a different pack per screen, behind your icons.",
   "author": "SamuelWize",
   "license": "UNLICENSED",
   "private": true,
   "main": "main.js",
   "scripts": {
     "start": "electron .",
+    "icon": "node tools/generate-icon.js",
     "dist": "electron-builder",
     "dist:win": "electron-builder --win",
     "dist:mac": "electron-builder --mac",
@@ -22,13 +23,19 @@
     "electron-builder": "^24.13.3"
   },
   "build": {
-    "appId": "com.samuelwize.streetforce",
-    "productName": "SamuelWize STREET FORCE",
+    "appId": "com.samuelwize.wallpapers",
+    "productName": "SamuelWize Wallpapers",
     "files": [
       "main.js",
       "preload.js",
-      "renderer/**",
+      "static-viewer.html",
+      "core/**",
+      "launcher/**",
+      "wallpapers/**",
       "build/icon.png"
+    ],
+    "asarUnpack": [
+      "**/node_modules/koffi/**"
     ],
     "directories": {
       "output": "dist",
@@ -39,6 +46,12 @@
         "nsis",
         "portable"
       ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "SamuelWize Wallpapers"
     },
     "mac": {
       "target": [
