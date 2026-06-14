@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const { execFile } = require('child_process');
 const { pathToFileURL } = require('url');
+const { autoUpdater } = require('electron-updater');
 const registry = require('./core/registry');
 
 const APP_DIR = __dirname;
@@ -278,6 +279,38 @@ function detectConflicts() {
   });
 }
 
+// --- auto-update (electron-updater) -----------------------------------------
+let updateState = { status: 'idle', version: null }; // idle|checking|downloading|ready|dev
+function sendUpdateStatus() {
+  if (launcherWin && !launcherWin.isDestroyed()) launcherWin.webContents.send('app:update-status', updateState);
+}
+function setUpdateState(status, version) {
+  updateState = { status, version: version || updateState.version };
+  sendUpdateStatus();
+  refreshTray();
+}
+function initAutoUpdate() {
+  if (!app.isPackaged) return; // no update feed when running from source
+  try {
+    autoUpdater.autoDownload = true;
+    autoUpdater.autoInstallOnAppQuit = true;
+    autoUpdater.on('checking-for-update', () => setUpdateState('checking'));
+    autoUpdater.on('update-available', (info) => setUpdateState('downloading', info && info.version));
+    autoUpdater.on('update-not-available', () => setUpdateState('idle'));
+    autoUpdater.on('download-progress', () => { if (updateState.status !== 'downloading') setUpdateState('downloading'); });
+    autoUpdater.on('update-downloaded', (info) => setUpdateState('ready', info && info.version));
+    autoUpdater.on('error', (e) => { console.warn('[update] error:', e && e.message); setUpdateState('idle'); });
+    autoUpdater.checkForUpdates().catch(() => {});
+    setInterval(() => { autoUpdater.checkForUpdates().catch(() => {}); }, 6 * 60 * 60 * 1000);
+  } catch (e) { console.warn('[update] init failed:', e.message); }
+}
+function checkForUpdatesManual() {
+  if (!app.isPackaged) { setUpdateState('dev'); return; }
+  setUpdateState('checking');
+  autoUpdater.checkForUpdates().catch((e) => { console.warn('[update]', e && e.message); setUpdateState('idle'); });
+}
+function quitAndInstall() { try { autoUpdater.quitAndInstall(); } catch (e) {} }
+
 // --- auto-pause when a fullscreen app is foreground -------------------------
 let paused = false;
 let pauseTimer = null;
@@ -369,6 +402,12 @@ function refreshTray() {
     { type: 'separator' },
     { label: 'Play in window', enabled: !!primaryPackId(), click: () => playInWindow(null) },
     { type: 'separator' },
+    (updateState.status === 'ready'
+      ? { label: 'Restart to update' + (updateState.version ? ' to v' + updateState.version : ''), click: quitAndInstall }
+      : updateState.status === 'checking' ? { label: 'Checking for updates…', enabled: false }
+      : updateState.status === 'downloading' ? { label: 'Downloading update…', enabled: false }
+      : { label: 'Check for updates', click: checkForUpdatesManual }),
+    { type: 'separator' },
     { label: 'Start with Windows', type: 'checkbox', checked: getAutostart(), click: (mi) => { setAutostart(mi.checked); } },
     { label: 'Pause on fullscreen apps', type: 'checkbox', checked: config.autoPause !== false, click: (mi) => { config.autoPause = mi.checked; saveConfig(); updateAutoPause(); } },
     { type: 'separator' },
@@ -442,6 +481,9 @@ ipcMain.handle('app:getPrefs', () => ({ autostart: getAutostart(), autoPause: co
 ipcMain.handle('app:setAutostart', (_e, on) => { setAutostart(on); refreshTray(); return getAutostart(); });
 ipcMain.handle('app:setAutoPause', (_e, on) => { config.autoPause = !!on; saveConfig(); updateAutoPause(); refreshTray(); return config.autoPause; });
 ipcMain.handle('app:conflicts', () => detectConflicts());
+ipcMain.handle('app:getUpdateStatus', () => updateState);
+ipcMain.handle('app:checkForUpdates', () => { checkForUpdatesManual(); return updateState; });
+ipcMain.handle('app:restartToUpdate', () => { quitAndInstall(); return true; });
 
 // --- lifecycle --------------------------------------------------------------
 app.whenReady().then(() => {
@@ -462,6 +504,7 @@ app.whenReady().then(() => {
   if (!process.argv.includes('--autostarted')) openLauncher();
   renderWallpapers();
   updateAutoPause();
+  initAutoUpdate();
   try { globalShortcut.register('Control+Alt+W', openLauncher); } catch (e) {}
   screen.on('display-added', renderWallpapers);
   screen.on('display-removed', renderWallpapers);

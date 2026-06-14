@@ -17,6 +17,14 @@ contextBridge.exposeInMainWorld('wallpaperApp', {
   setAutostart: (on) => ipcRenderer.invoke('app:setAutostart', on),
   setAutoPause: (on) => ipcRenderer.invoke('app:setAutoPause', on),
   conflicts: () => ipcRenderer.invoke('app:conflicts'),
+  getUpdateStatus: () => ipcRenderer.invoke('app:getUpdateStatus'),
+  checkForUpdates: () => ipcRenderer.invoke('app:checkForUpdates'),
+  restartToUpdate: () => ipcRenderer.invoke('app:restartToUpdate'),
+  onUpdateStatus: (cb) => {
+    const handler = (_e, s) => cb(s);
+    ipcRenderer.on('app:update-status', handler);
+    return () => ipcRenderer.removeListener('app:update-status', handler);
+  },
   onChanged: (cb) => {
     const handler = () => cb();
     ipcRenderer.on('wallpapers:changed', handler);
