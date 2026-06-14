@@ -1,0 +1,170 @@
+const { app, BrowserWindow, Tray, Menu, globalShortcut, screen, ipcMain } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const { pathToFileURL } = require('url');
+const registry = require('./core/registry');
+
+const APP_DIR = __dirname;
+const ICON = path.join(APP_DIR, 'build', 'icon.png');
+const PRELOAD = path.join(APP_DIR, 'preload.js');
+const LAUNCHER = path.join(APP_DIR, 'launcher', 'index.html');
+
+// Windows "behind the icons" wallpaper via the WorkerW technique (no native build —
+// koffi calls user32 directly). Ambient behind icons; real input happens in Play mode.
+let workerw = null;
+if (process.platform === 'win32') {
+  try { workerw = require('./core/workerw'); }
+  catch (e) { console.warn('[wallpaper] workerw module unavailable:', e.message); }
+}
+
+let tray = null;
+let launcherWin = null;   // the gallery / control panel
+let wallpaperWin = null;  // the active wallpaper, parented behind the icons
+let playWin = null;       // "play in a window" (full input)
+let quitting = false;
+let config = {};          // { activePackId, packSettings }
+
+// --- config persistence -----------------------------------------------------
+function configPath() { return path.join(app.getPath('userData'), 'config.json'); }
+function loadConfig() {
+  try { return JSON.parse(fs.readFileSync(configPath(), 'utf8')); } catch (e) { return {}; }
+}
+function saveConfig() {
+  try { fs.writeFileSync(configPath(), JSON.stringify(config, null, 2)); }
+  catch (e) { console.warn('[config] save failed:', e.message); }
+}
+
+// --- registry ---------------------------------------------------------------
+function getPacks() {
+  const { packs, errors } = registry.scan(registry.defaultRoots(APP_DIR, app.getPath('userData')));
+  if (errors.length) errors.forEach((e) => console.warn('[registry]', e.dir, '-', e.reason));
+  return packs;
+}
+function getPack(id) { return getPacks().find((p) => p.id === id) || null; }
+
+function webPrefs() {
+  return { preload: PRELOAD, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false };
+}
+
+// --- launcher (gallery) -----------------------------------------------------
+function openLauncher() {
+  if (launcherWin && !launcherWin.isDestroyed()) { launcherWin.show(); launcherWin.focus(); return; }
+  launcherWin = new BrowserWindow({
+    width: 1100, height: 740, minWidth: 720, minHeight: 480, show: false,
+    backgroundColor: '#14110c', title: 'SamuelWize Wallpapers', icon: ICON,
+    webPreferences: webPrefs(),
+  });
+  launcherWin.setMenuBarVisibility(false);
+  launcherWin.loadFile(LAUNCHER);
+  launcherWin.once('ready-to-show', () => { launcherWin.show(); launcherWin.focus(); });
+  launcherWin.on('closed', () => { launcherWin = null; });
+}
+
+// --- wallpaper (behind the icons) -------------------------------------------
+function destroyWallpaper() {
+  if (workerw && wallpaperWin && !wallpaperWin.isDestroyed()) { try { workerw.detach(wallpaperWin); } catch (e) {} }
+  if (wallpaperWin && !wallpaperWin.isDestroyed()) { try { wallpaperWin.destroy(); } catch (e) {} }
+  wallpaperWin = null;
+}
+
+function applyWallpaper(id) {
+  const pack = getPack(id);
+  if (!pack) { console.warn('[wallpaper] unknown pack:', id); return false; }
+  destroyWallpaper();
+
+  const { width, height } = screen.getPrimaryDisplay().size;
+  const opts = {
+    width, height, x: 0, y: 0, show: false, frame: false, skipTaskbar: true,
+    backgroundColor: '#000000', icon: ICON, webPreferences: webPrefs(),
+  };
+  // macOS/Linux: desktop-level window (ambient). Windows gets WorkerW reparenting below.
+  if (process.platform !== 'win32') { opts.type = 'desktop'; opts.focusable = false; }
+
+  wallpaperWin = new BrowserWindow(opts);
+  wallpaperWin.loadFile(pack.entry);
+  wallpaperWin.once('ready-to-show', () => {
+    if (!wallpaperWin || wallpaperWin.isDestroyed()) return;
+    wallpaperWin.show();
+    if (process.platform === 'win32') {
+      if (workerw) {
+        const res = workerw.attach(wallpaperWin, { x: 0, y: 0, width, height });
+        if (!res.ok) console.error('[wallpaper] WorkerW attach failed (via=' + res.via + ')');
+      }
+    } else {
+      try { wallpaperWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch (e) {}
+    }
+  });
+
+  config.activePackId = id;
+  saveConfig();
+  if (launcherWin && !launcherWin.isDestroyed()) launcherWin.webContents.send('wallpapers:active-changed', id);
+  refreshTray();
+  return true;
+}
+
+// --- play in a normal window (full input) -----------------------------------
+function playInWindow(id) {
+  const pack = getPack(id || config.activePackId);
+  if (!pack) return;
+  if (playWin && !playWin.isDestroyed()) { playWin.destroy(); playWin = null; }
+  playWin = new BrowserWindow({
+    width: 1280, height: 720, show: false, backgroundColor: '#000000',
+    title: pack.name, icon: ICON, webPreferences: webPrefs(),
+  });
+  playWin.setMenuBarVisibility(false);
+  playWin.loadFile(pack.entry);
+  playWin.once('ready-to-show', () => { playWin.show(); playWin.focus(); });
+  playWin.on('closed', () => { playWin = null; });
+}
+
+// --- tray -------------------------------------------------------------------
+function refreshTray() {
+  if (!tray) return;
+  const packs = getPacks();
+  const active = config.activePackId;
+  const packItems = packs.length
+    ? packs.map((p) => ({ label: p.name, type: 'radio', checked: p.id === active, click: () => applyWallpaper(p.id) }))
+    : [{ label: '(no packs found)', enabled: false }];
+  const menu = Menu.buildFromTemplate([
+    { label: 'SamuelWize Wallpapers', enabled: false },
+    { type: 'separator' },
+    { label: 'Open Gallery…  (Ctrl+Alt+W)', click: openLauncher },
+    { label: 'Wallpaper', submenu: packItems },
+    { type: 'separator' },
+    { label: 'Play active in window', enabled: !!active, click: () => playInWindow(active) },
+    { type: 'separator' },
+    { label: 'Quit', click: () => { quitting = true; app.quit(); } },
+  ]);
+  tray.setToolTip('SamuelWize Wallpapers');
+  tray.setContextMenu(menu);
+}
+
+// --- IPC (launcher <-> main) ------------------------------------------------
+ipcMain.handle('wallpapers:list', () => getPacks().map((p) => ({
+  id: p.id, name: p.name, type: p.type, description: p.description, author: p.author,
+  interactive: p.interactive,
+  thumbnail: p.thumbnail ? pathToFileURL(p.thumbnail).href : null,
+  preview: p.preview ? pathToFileURL(p.preview).href : null,
+  active: p.id === config.activePackId,
+})));
+ipcMain.handle('wallpapers:getActive', () => config.activePackId || null);
+ipcMain.handle('wallpapers:apply', (_e, id) => applyWallpaper(id));
+ipcMain.handle('wallpapers:playWindow', (_e, id) => { playInWindow(id); return true; });
+
+// --- lifecycle --------------------------------------------------------------
+app.whenReady().then(() => {
+  Menu.setApplicationMenu(null);
+  config = loadConfig();
+  try { tray = new Tray(ICON); } catch (e) { tray = null; }
+  refreshTray();
+  openLauncher();
+  if (config.activePackId) applyWallpaper(config.activePackId);
+  try { globalShortcut.register('Control+Alt+W', openLauncher); } catch (e) {}
+});
+
+app.on('window-all-closed', () => { /* stay alive in the tray */ });
+app.on('before-quit', () => {
+  quitting = true;
+  if (workerw && wallpaperWin && !wallpaperWin.isDestroyed()) { try { workerw.detach(wallpaperWin); } catch (e) {} }
+});
+app.on('will-quit', () => { globalShortcut.unregisterAll(); });

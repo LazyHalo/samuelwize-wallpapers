@@ -1,0 +1,131 @@
+'use strict';
+
+// Standalone "behind the desktop icons" wallpaper attach for Windows, with no native
+// compilation. We call the Win32 user32 APIs directly via koffi (which ships prebuilt
+// binaries), reproducing the WorkerW technique that Wallpaper Engine / Lively use:
+//
+//   1. Ask Progman (the desktop window) to spawn a WorkerW behind the icons by sending
+//      the undocumented 0x052C message.
+//   2. Find that WorkerW: it is the top-level window that is the sibling *after* the
+//      window which owns the "SHELLDLL_DefView" (the icon view) child.
+//   3. Re-parent our Electron window into that WorkerW so it renders under the icons.
+//
+// Note: a WorkerW-parented window does not receive normal keyboard/mouse input (clicks
+// go to the desktop). That is expected — ambient/cursor-hover effects work via global
+// cursor polling, and real input happens in the app's "Play mode" overlay.
+
+let koffi = null;
+let user32 = null;
+let fns = null;
+let available = false;
+
+function init() {
+  if (fns) return available;
+  if (process.platform !== 'win32') { available = false; return false; }
+  try {
+    koffi = require('koffi');
+    user32 = koffi.load('user32.dll');
+
+    // Handles are treated as opaque address-sized integers (uintptr_t). 0 == NULL.
+    fns = {
+      FindWindowW: user32.func('uintptr_t __stdcall FindWindowW(str16, str16)'),
+      FindWindowExW: user32.func('uintptr_t __stdcall FindWindowExW(uintptr_t, uintptr_t, str16, str16)'),
+      SendMessageTimeoutW: user32.func('intptr_t __stdcall SendMessageTimeoutW(uintptr_t, uint, uintptr_t, intptr_t, uint, uint, _Out_ uintptr_t *)'),
+      EnumWindows: user32.func('bool __stdcall EnumWindows(void *, intptr_t)'),
+      SetParent: user32.func('uintptr_t __stdcall SetParent(uintptr_t, uintptr_t)'),
+      GetParent: user32.func('uintptr_t __stdcall GetParent(uintptr_t)'),
+      SetWindowPos: user32.func('bool __stdcall SetWindowPos(uintptr_t, uintptr_t, int, int, int, int, uint)'),
+      ShowWindow: user32.func('bool __stdcall ShowWindow(uintptr_t, int)'),
+    };
+    // Prototype for the EnumWindows callback.
+    fns.EnumProto = koffi.proto('bool __stdcall EnumWindowsProc(uintptr_t hwnd, intptr_t lparam)');
+    available = true;
+  } catch (e) {
+    console.warn('[workerw] koffi/user32 unavailable:', e.message);
+    available = false;
+  }
+  return available;
+}
+
+// 0 (number) or 0n (BigInt) both mean NULL depending on how koffi returns the value.
+function isNull(h) { return h === null || h === undefined || h === 0 || h === 0n; }
+
+// Find (or create) the window to parent our wallpaper into. Returns
+// { target, via } where `via` describes which strategy succeeded.
+function findWallpaperTarget() {
+  const progman = fns.FindWindowW('Progman', null);
+  if (isNull(progman)) return { target: 0, via: 'none' };
+
+  // Tell Progman to create the WorkerW layer behind the desktop icons (Win10 path).
+  const out = [0];
+  fns.SendMessageTimeoutW(progman, 0x052C, 0, 0, 0 /*SMTO_NORMAL*/, 1000, out);
+
+  // Strategy A (Win10): the WorkerW we want is the sibling that comes *after* the
+  // top-level window hosting SHELLDLL_DefView.
+  let workerw = 0;
+  const cb = koffi.register((hwnd /*, lparam */) => {
+    const defView = fns.FindWindowExW(hwnd, 0, 'SHELLDLL_DefView', null);
+    if (!isNull(defView)) {
+      const sibling = fns.FindWindowExW(0, hwnd, 'WorkerW', null);
+      if (!isNull(sibling)) workerw = sibling;
+    }
+    return true; // keep enumerating
+  }, koffi.pointer(fns.EnumProto));
+  try { fns.EnumWindows(cb, 0); } finally { koffi.unregister(cb); }
+  if (!isNull(workerw)) return { target: workerw, via: 'workerw-sibling' };
+
+  // Strategy B: a WorkerW directly under Progman.
+  const direct = fns.FindWindowExW(progman, 0, 'WorkerW', null);
+  if (!isNull(direct)) return { target: direct, via: 'workerw-under-progman' };
+
+  // Strategy C (Win11 fallback, Lively's approach): parent straight into Progman,
+  // alongside SHELLDLL_DefView. The icons stay on top because DefView is transparent.
+  return { target: progman, via: 'progman' };
+}
+
+function hwndOf(win) {
+  // Electron returns the HWND as the bytes of a pointer; read it as an integer.
+  const buf = win.getNativeWindowHandle();
+  return buf.length >= 8 ? buf.readBigUInt64LE(0) : BigInt(buf.readUInt32LE(0));
+}
+
+const SWP_NOACTIVATE = 0x0010;
+const SWP_SHOWWINDOW = 0x0040;
+const SW_SHOW = 5;
+
+// Attach an Electron BrowserWindow behind the desktop icons.
+// Returns { ok, via } so callers can log which strategy was used.
+function attach(win, bounds) {
+  if (!init()) return { ok: false, via: 'unavailable' };
+  try {
+    const child = hwndOf(win);
+    const { target, via } = findWallpaperTarget();
+    if (isNull(target)) { console.warn('[workerw] no desktop target found'); return { ok: false, via }; }
+
+    fns.SetParent(child, target);
+    const b = bounds || { x: 0, y: 0, width: 0, height: 0 };
+    fns.SetWindowPos(child, 0, b.x | 0, b.y | 0, b.width | 0, b.height | 0,
+      SWP_NOACTIVATE | SWP_SHOWWINDOW);
+    fns.ShowWindow(child, SW_SHOW);
+    win.__workerwAttached = true;
+    console.log('[workerw] attached via', via);
+    return { ok: true, via };
+  } catch (e) {
+    console.error('[workerw] attach failed:', e.message);
+    return { ok: false, via: 'error' };
+  }
+}
+
+// Re-parent the window back to the desktop (top-level) so it can be shown/closed normally.
+function detach(win) {
+  if (!available || !win || win.isDestroyed?.()) return;
+  try {
+    const child = hwndOf(win);
+    fns.SetParent(child, 0);
+    win.__workerwAttached = false;
+  } catch (e) {
+    console.warn('[workerw] detach failed:', e.message);
+  }
+}
+
+module.exports = { init, attach, detach, isAvailable: () => init() };

@@ -1,0 +1,33 @@
+{
+  "id": "cloud-kingdom",
+  "name": "SamuelWize — The Cloud Kingdom",
+  "type": "live",
+  "entry": "index.html",
+  "thumbnail": "thumb.png",
+  "preview": "preview.gif",
+  "author": "SamuelWize",
+  "description": "A living 16-bit desktop. SamuelWize journeys through six song-synced worlds on the pathway to Machu Picchu. Auto-cycles in attract mode; click/press to play. Photosensitivity-graded.",
+  "interactive": true,
+  "settings": [
+    {
+      "key": "world",
+      "type": "enum",
+      "label": "Scene",
+      "default": 0,
+      "values": [
+        { "value": 0, "label": "Auto-cycle all worlds" },
+        { "value": 1, "label": "Whispering Downs" },
+        { "value": 2, "label": "Witch-Marsh" },
+        { "value": 3, "label": "Fever Jungle" },
+        { "value": 4, "label": "Weeping Shrines" },
+        { "value": 5, "label": "Cloud Ascent" },
+        { "value": 6, "label": "Machu Picchu" }
+      ]
+    },
+    { "key": "audio",     "type": "bool",  "label": "Play ambient song", "default": false },
+    { "key": "volume",    "type": "int",   "label": "Volume", "default": 55, "min": 0, "max": 100, "step": 1 },
+    { "key": "hud",       "type": "bool",  "label": "Show HUD", "default": true },
+    { "key": "titlecard", "type": "bool",  "label": "Show title card", "default": false },
+    { "key": "scanlines", "type": "bool",  "label": "CRT scanlines", "default": true }
+  ]
+}
