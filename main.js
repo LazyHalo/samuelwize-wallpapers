@@ -500,6 +500,7 @@ app.whenReady().then(() => {
     saveConfig();
   }
   try { tray = new Tray(ICON); } catch (e) { tray = null; }
+  if (tray) tray.on('double-click', () => openLauncher());
   refreshTray();
   // When launched at login, boot straight to the tray (don't pop the gallery).
   if (!process.argv.includes('--autostarted')) openLauncher();
