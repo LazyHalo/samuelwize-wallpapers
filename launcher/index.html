@@ -19,6 +19,8 @@
   }
   header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:6px}
   h1{font-family:'Press Start 2P','Segoe UI',monospace;font-size:18px;color:var(--gold);letter-spacing:1px}
+  .brand{display:flex;align-items:center;gap:13px}
+  .logo{width:40px;height:40px;border-radius:9px;display:block}
   .sub{color:var(--muted);font-size:13px;margin-bottom:24px}
   .hdr-right{display:flex;align-items:center;gap:14px}
   .hdr-right .sub{margin-bottom:0}
@@ -72,7 +74,7 @@
 </head>
 <body>
   <header>
-    <h1>SamuelWize Wallpapers</h1>
+    <div class="brand"><img src="../build/icon.png" alt="" class="logo" /><h1>SamuelWize Wallpapers</h1></div>
     <div class="hdr-right">
       <span class="sub" id="count"></span>
       <label class="screensel">Screen <select id="screen"></select></label>
