@@ -21,6 +21,7 @@
   h1{font-family:'Press Start 2P','Segoe UI',monospace;font-size:18px;color:var(--gold);letter-spacing:1px}
   .brand{display:flex;align-items:center;gap:13px}
   .logo{width:40px;height:40px;border-radius:9px;display:block}
+  .ver{color:var(--gold);font-size:12px;align-self:flex-end;padding-bottom:4px;font-variant-numeric:tabular-nums}
   .sub{color:var(--muted);font-size:13px;margin-bottom:24px}
   .hdr-right{display:flex;align-items:center;gap:14px}
   .hdr-right .sub{margin-bottom:0}
@@ -94,7 +95,7 @@
   <div id="conflict" class="banner" style="display:none"></div>
   <div id="update" class="banner update" style="display:none"></div>
   <header>
-    <div class="brand"><img src="../build/icon.png" alt="" class="logo" /><h1>SamuelWize Wallpapers</h1></div>
+    <div class="brand"><img src="../build/icon.png" alt="" class="logo" /><h1>SamuelWize Wallpapers</h1><span class="ver" id="ver"></span></div>
     <div class="hdr-right">
       <span class="sub" id="count"></span>
       <button id="addImg" class="addbtn">+ Add image</button>
@@ -297,6 +298,7 @@
   loadPrefs();
   checkConflicts();
   window.wallpaperApp.getUpdateStatus().then(renderUpdate);
+  window.wallpaperApp.getVersion().then((v) => { document.getElementById('ver').textContent = 'v' + v; });
 </script>
 </body>
 </html>

@@ -481,6 +481,7 @@ ipcMain.handle('app:getPrefs', () => ({ autostart: getAutostart(), autoPause: co
 ipcMain.handle('app:setAutostart', (_e, on) => { setAutostart(on); refreshTray(); return getAutostart(); });
 ipcMain.handle('app:setAutoPause', (_e, on) => { config.autoPause = !!on; saveConfig(); updateAutoPause(); refreshTray(); return config.autoPause; });
 ipcMain.handle('app:conflicts', () => detectConflicts());
+ipcMain.handle('app:getVersion', () => app.getVersion());
 ipcMain.handle('app:getUpdateStatus', () => updateState);
 ipcMain.handle('app:checkForUpdates', () => { checkForUpdatesManual(); return updateState; });
 ipcMain.handle('app:restartToUpdate', () => { quitAndInstall(); return true; });

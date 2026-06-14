@@ -17,6 +17,7 @@ contextBridge.exposeInMainWorld('wallpaperApp', {
   setAutostart: (on) => ipcRenderer.invoke('app:setAutostart', on),
   setAutoPause: (on) => ipcRenderer.invoke('app:setAutoPause', on),
   conflicts: () => ipcRenderer.invoke('app:conflicts'),
+  getVersion: () => ipcRenderer.invoke('app:getVersion'),
   getUpdateStatus: () => ipcRenderer.invoke('app:getUpdateStatus'),
   checkForUpdates: () => ipcRenderer.invoke('app:checkForUpdates'),
   restartToUpdate: () => ipcRenderer.invoke('app:restartToUpdate'),
