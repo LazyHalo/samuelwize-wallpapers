@@ -6,6 +6,8 @@ contextBridge.exposeInMainWorld('wallpaperApp', {
   getActive: () => ipcRenderer.invoke('wallpapers:getActive'),
   apply: (id) => ipcRenderer.invoke('wallpapers:apply', id),
   playWindow: (id) => ipcRenderer.invoke('wallpapers:playWindow', id),
+  getSettings: (id) => ipcRenderer.invoke('wallpapers:getSettings', id),
+  setSetting: (id, key, value) => ipcRenderer.invoke('wallpapers:setSetting', id, key, value),
   onActiveChanged: (cb) => {
     const handler = (_e, id) => cb(id);
     ipcRenderer.on('wallpapers:active-changed', handler);

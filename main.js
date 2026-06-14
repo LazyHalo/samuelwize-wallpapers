@@ -42,6 +42,36 @@ function getPacks() {
 }
 function getPack(id) { return getPacks().find((p) => p.id === id) || null; }
 
+// --- settings (plugin contract via the Lively property convention) ----------
+function settingDefaults(pack) {
+  const d = {};
+  for (const s of pack.settings || []) {
+    if (s.default !== undefined) d[s.key] = s.default;
+    else if (s.type === 'bool') d[s.key] = false;
+    else if (s.type === 'int') d[s.key] = s.min || 0;
+    else if (s.type === 'enum' && s.values && s.values.length) {
+      const v0 = s.values[0];
+      d[s.key] = v0 && v0.value !== undefined ? v0.value : v0;
+    } else d[s.key] = '';
+  }
+  return d;
+}
+function mergedSettings(pack) {
+  const saved = (config.packSettings && config.packSettings[pack.id]) || {};
+  return Object.assign(settingDefaults(pack), saved);
+}
+// Deliver one setting to a wallpaper webContents using the Lively convention.
+function pushSetting(win, key, value) {
+  if (!win || win.isDestroyed()) return;
+  const js = `try{ if(typeof window.livelyPropertyListener==='function'){`
+    + ` window.livelyPropertyListener(${JSON.stringify(key)}, ${JSON.stringify(value)}); } }catch(e){}`;
+  win.webContents.executeJavaScript(js).catch(() => {});
+}
+function pushAllSettings(win, pack) {
+  const values = mergedSettings(pack);
+  for (const s of pack.settings || []) pushSetting(win, s.key, values[s.key]);
+}
+
 function webPrefs() {
   return { preload: PRELOAD, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false };
 }
@@ -82,6 +112,7 @@ function applyWallpaper(id) {
 
   wallpaperWin = new BrowserWindow(opts);
   wallpaperWin.loadFile(pack.entry);
+  wallpaperWin.webContents.once('did-finish-load', () => pushAllSettings(wallpaperWin, pack));
   wallpaperWin.once('ready-to-show', () => {
     if (!wallpaperWin || wallpaperWin.isDestroyed()) return;
     wallpaperWin.show();
@@ -142,7 +173,7 @@ function refreshTray() {
 // --- IPC (launcher <-> main) ------------------------------------------------
 ipcMain.handle('wallpapers:list', () => getPacks().map((p) => ({
   id: p.id, name: p.name, type: p.type, description: p.description, author: p.author,
-  interactive: p.interactive,
+  interactive: p.interactive, hasSettings: (p.settings || []).length > 0,
   thumbnail: p.thumbnail ? pathToFileURL(p.thumbnail).href : null,
   preview: p.preview ? pathToFileURL(p.preview).href : null,
   active: p.id === config.activePackId,
@@ -150,6 +181,19 @@ ipcMain.handle('wallpapers:list', () => getPacks().map((p) => ({
 ipcMain.handle('wallpapers:getActive', () => config.activePackId || null);
 ipcMain.handle('wallpapers:apply', (_e, id) => applyWallpaper(id));
 ipcMain.handle('wallpapers:playWindow', (_e, id) => { playInWindow(id); return true; });
+ipcMain.handle('wallpapers:getSettings', (_e, id) => {
+  const pack = getPack(id);
+  if (!pack) return null;
+  return { schema: pack.settings || [], values: mergedSettings(pack) };
+});
+ipcMain.handle('wallpapers:setSetting', (_e, id, key, value) => {
+  config.packSettings = config.packSettings || {};
+  config.packSettings[id] = config.packSettings[id] || {};
+  config.packSettings[id][key] = value;
+  saveConfig();
+  if (id === config.activePackId) pushSetting(wallpaperWin, key, value);
+  return true;
+});
 
 // --- lifecycle --------------------------------------------------------------
 app.whenReady().then(() => {

@@ -677,6 +677,16 @@ function frame(){ const now=performance.now()/1000; let dt=now-(frame._l||now); 
   update(dt); render(); requestAnimationFrame(frame);
 }
 loadStage(0); setMode('auto'); updateScore(); updateHP(); initStars(); frame();
+
+// Plugin contract: the SamuelWize Wallpapers shell pushes settings via the Lively
+// property convention. We map "stage" (0 = attract auto-cycle, 1-6 = hold that stage).
+window.livelyPropertyListener = function(name, val){
+  if(name === 'stage'){
+    var n = (typeof val === 'string') ? parseInt(val, 10) : val;
+    if(!n){ setMode('auto'); }                 // 0 / empty -> attract, auto-cycle
+    else { loadStage(((n - 1) % NS + NS) % NS); game.mode = 'hold'; }  // hold one stage
+  }
+};
 })();
 </script>
 </body>

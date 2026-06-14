@@ -46,6 +46,18 @@
   .apply:disabled{background:#3a3322;color:var(--muted);cursor:default}
   .play{background:transparent;color:var(--bone);border-color:var(--card-edge)}
   .play:hover{border-color:var(--gold);color:var(--gold)}
+  .gear{background:transparent;color:var(--bone);border-color:var(--card-edge);padding:9px 11px}
+  .gear:hover{border-color:var(--gold);color:var(--gold)}
+  .gear.on{border-color:var(--gold);color:var(--gold)}
+  .settings{display:none;flex-direction:column;gap:9px;margin-top:10px;padding-top:12px;border-top:1px solid var(--card-edge)}
+  .settings.open{display:flex}
+  .field{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px}
+  .field>label{color:var(--muted)}
+  .field select{background:#1a170f;color:var(--bone);border:1px solid var(--card-edge);border-radius:6px;padding:5px 8px;font:inherit;font-size:12px;max-width:60%}
+  .field input[type=range]{accent-color:var(--gold)}
+  .field input[type=checkbox]{accent-color:var(--gold);width:16px;height:16px}
+  .rangewrap{display:flex;align-items:center;gap:8px}
+  .rangewrap .val{color:var(--gold);min-width:30px;text-align:right;font-variant-numeric:tabular-nums}
   .empty{color:var(--muted);font-size:14px;padding:40px 0}
   footer{margin-top:30px;color:var(--muted);font-size:11.5px;line-height:1.6}
   footer code{color:var(--bone);background:#000;padding:1px 6px;border-radius:4px}
@@ -96,8 +108,55 @@
       row.appendChild(play);
     }
     body.append(name, desc, row);
+
+    if (p.hasSettings){
+      const panel = document.createElement('div'); panel.className='settings';
+      const gear = document.createElement('button'); gear.className='gear'; gear.textContent='⚙';
+      gear.title = 'Settings';
+      gear.onclick = async () => {
+        const open = panel.classList.toggle('open'); gear.classList.toggle('on', open);
+        if (open && !panel.dataset.loaded){ await buildSettings(panel, p.id); panel.dataset.loaded='1'; }
+      };
+      row.appendChild(gear);
+      body.append(panel);
+    }
     el.append(thumb, body);
     return el;
+  }
+
+  async function buildSettings(panel, id){
+    const data = await window.wallpaperApp.getSettings(id);
+    if (!data){ panel.textContent = 'No settings.'; return; }
+    panel.innerHTML = '';
+    for (const s of data.schema){
+      const val = data.values[s.key];
+      const field = document.createElement('div'); field.className='field';
+      const label = document.createElement('label'); label.textContent = s.label || s.key;
+      field.appendChild(label);
+      if (s.type === 'bool'){
+        const cb = document.createElement('input'); cb.type='checkbox'; cb.checked = !!val;
+        cb.onchange = () => window.wallpaperApp.setSetting(id, s.key, cb.checked);
+        field.appendChild(cb);
+      } else if (s.type === 'enum'){
+        const sel = document.createElement('select');
+        for (const opt of (s.values||[])){
+          const ov = (opt && opt.value !== undefined) ? opt.value : opt;
+          const ol = (opt && opt.label !== undefined) ? opt.label : String(opt);
+          const o = document.createElement('option'); o.value = String(ov); o.textContent = ol;
+          if (ov === val) o.selected = true; sel.appendChild(o);
+        }
+        sel.onchange = () => { let v = sel.value; if (/^-?\d+$/.test(v)) v = parseInt(v,10); window.wallpaperApp.setSetting(id, s.key, v); };
+        field.appendChild(sel);
+      } else if (s.type === 'int'){
+        const wrap = document.createElement('div'); wrap.className='rangewrap';
+        const rng = document.createElement('input'); rng.type='range';
+        rng.min = s.min ?? 0; rng.max = s.max ?? 100; rng.step = s.step ?? 1; rng.value = val;
+        const out = document.createElement('span'); out.className='val'; out.textContent = val;
+        rng.oninput = () => { out.textContent = rng.value; window.wallpaperApp.setSetting(id, s.key, parseInt(rng.value,10)); };
+        wrap.append(rng, out); field.appendChild(wrap);
+      }
+      panel.appendChild(field);
+    }
   }
 
   async function render(){
