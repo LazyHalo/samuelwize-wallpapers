@@ -26,6 +26,8 @@ function init() {
     koffi = require('koffi');
     user32 = koffi.load('user32.dll');
 
+    koffi.struct('RECT', { left: 'long', top: 'long', right: 'long', bottom: 'long' });
+
     // Handles are treated as opaque address-sized integers (uintptr_t). 0 == NULL.
     fns = {
       FindWindowW: user32.func('uintptr_t __stdcall FindWindowW(str16, str16)'),
@@ -35,6 +37,7 @@ function init() {
       SetParent: user32.func('uintptr_t __stdcall SetParent(uintptr_t, uintptr_t)'),
       GetParent: user32.func('uintptr_t __stdcall GetParent(uintptr_t)'),
       SetWindowPos: user32.func('bool __stdcall SetWindowPos(uintptr_t, uintptr_t, int, int, int, int, uint)'),
+      GetWindowRect: user32.func('bool __stdcall GetWindowRect(uintptr_t, _Out_ RECT *)'),
       ShowWindow: user32.func('bool __stdcall ShowWindow(uintptr_t, int)'),
       SystemParametersInfoW: user32.func('bool __stdcall SystemParametersInfoW(uint, uint, str16, uint)'),
     };
@@ -95,7 +98,10 @@ const SWP_SHOWWINDOW = 0x0040;
 const SW_SHOW = 5;
 
 // Attach an Electron BrowserWindow behind the desktop icons.
-// Returns { ok, via } so callers can log which strategy was used.
+// `bounds` is the target monitor's rect in PHYSICAL screen pixels {x,y,width,height}.
+// We position the child relative to the parent's own top-left, so it lands on the right
+// monitor even when the WorkerW/Progman origin isn't (0,0) and monitors sit at arbitrary
+// virtual-desktop offsets. Returns { ok, via }.
 function attach(win, bounds) {
   if (!init()) return { ok: false, via: 'unavailable' };
   try {
@@ -104,12 +110,20 @@ function attach(win, bounds) {
     if (isNull(target)) { console.warn('[workerw] no desktop target found'); return { ok: false, via }; }
 
     fns.SetParent(child, target);
-    const b = bounds || { x: 0, y: 0, width: 0, height: 0 };
-    fns.SetWindowPos(child, 0, b.x | 0, b.y | 0, b.width | 0, b.height | 0,
-      SWP_NOACTIVATE | SWP_SHOWWINDOW);
+
+    let lx = 0, ly = 0, w = 0, h = 0;
+    if (bounds) {
+      let ox = 0, oy = 0;
+      try { const r = {}; fns.GetWindowRect(target, r); ox = r.left | 0; oy = r.top | 0; } catch (e) {}
+      lx = (bounds.x | 0) - ox;
+      ly = (bounds.y | 0) - oy;
+      w = bounds.width | 0;
+      h = bounds.height | 0;
+    }
+    fns.SetWindowPos(child, 0, lx, ly, w, h, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     fns.ShowWindow(child, SW_SHOW);
     win.__workerwAttached = true;
-    console.log('[workerw] attached via', via);
+    console.log('[workerw] attached via ' + via + ' at local (' + lx + ',' + ly + ') ' + w + 'x' + h);
     return { ok: true, via };
   } catch (e) {
     console.error('[workerw] attach failed:', e.message);

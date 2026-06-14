@@ -24,6 +24,9 @@
   .hdr-right .sub{margin-bottom:0}
   .addbtn{background:transparent;color:var(--gold);border:1px solid var(--card-edge);border-radius:8px;padding:7px 12px;font:inherit;font-size:12.5px;cursor:pointer}
   .addbtn:hover{border-color:var(--gold)}
+  .screensel{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12.5px}
+  .screensel select{background:#1a170f;color:var(--bone);border:1px solid var(--card-edge);border-radius:8px;padding:6px 9px;font:inherit;font-size:12.5px;cursor:pointer}
+  .screensel select:hover{border-color:var(--gold)}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
   .card{
     background:var(--card);border:1px solid var(--card-edge);border-radius:12px;overflow:hidden;
@@ -72,6 +75,7 @@
     <h1>SamuelWize Wallpapers</h1>
     <div class="hdr-right">
       <span class="sub" id="count"></span>
+      <label class="screensel">Screen <select id="screen"></select></label>
       <button id="addImg" class="addbtn">+ Add image</button>
     </div>
   </header>
@@ -182,10 +186,21 @@
     packs.forEach(p => grid.appendChild(card(p)));
   }
 
+  async function populateScreens(){
+    const sel = document.getElementById('screen');
+    const { displays, target } = await window.wallpaperApp.listDisplays();
+    sel.innerHTML = '';
+    const opts = [{ value:'all', label:'All screens' }, { value:'primary', label:'Primary screen' }];
+    for (const d of displays) opts.push({ value:String(d.id), label:`${d.label}${d.primary?' (primary)':''} — ${d.width}×${d.height}` });
+    for (const o of opts){ const el=document.createElement('option'); el.value=o.value; el.textContent=o.label; if(String(target)===o.value) el.selected=true; sel.appendChild(el); }
+    sel.onchange = () => { let v = sel.value; if(/^\d+$/.test(v)) v = parseInt(v,10); window.wallpaperApp.selectDisplay(v); };
+  }
+
   document.getElementById('addImg').onclick = async () => {
     const id = await window.wallpaperApp.addImage();
     if (id) await render();
   };
+  populateScreens();
 
   window.wallpaperApp.onActiveChanged(() => render());
   render();

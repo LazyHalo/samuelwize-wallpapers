@@ -19,11 +19,11 @@ if (process.platform === 'win32') {
 }
 
 let tray = null;
-let launcherWin = null;   // the gallery / control panel
-let wallpaperWin = null;  // the active wallpaper, parented behind the icons
-let playWin = null;       // "play in a window" (full input)
+let launcherWin = null;     // the gallery / control panel
+let wallpaperWins = [];     // active wallpaper windows (one per selected display)
+let playWin = null;         // "play in a window" (full input)
 let quitting = false;
-let config = {};          // { activePackId, packSettings }
+let config = {};            // { activePackId, packSettings, targetDisplay }
 
 // --- config persistence -----------------------------------------------------
 function configPath() { return path.join(app.getPath('userData'), 'config.json'); }
@@ -42,6 +42,31 @@ function getPacks() {
   return packs;
 }
 function getPack(id) { return getPacks().find((p) => p.id === id) || null; }
+
+// --- displays ---------------------------------------------------------------
+function listDisplays() {
+  const all = screen.getAllDisplays();
+  const primaryId = screen.getPrimaryDisplay().id;
+  return all.map((d, i) => ({
+    id: d.id,
+    primary: d.id === primaryId,
+    label: (d.label && d.label.trim()) ? d.label : ('Display ' + (i + 1)),
+    bounds: d.bounds,
+    width: d.size.width,
+    height: d.size.height,
+  }));
+}
+// Resolve config.targetDisplay ('all' | <id> | 'primary'/undefined) to actual displays.
+function targetDisplays() {
+  const all = screen.getAllDisplays();
+  const sel = config.targetDisplay;
+  if (sel === 'all') return all;
+  if (typeof sel === 'number') {
+    const found = all.find((d) => d.id === sel);
+    if (found) return [found];
+  }
+  return [screen.getPrimaryDisplay()];
+}
 
 // --- settings (plugin contract via the Lively property convention) ----------
 function settingDefaults(pack) {
@@ -93,9 +118,55 @@ function openLauncher() {
 
 // --- wallpaper (behind the icons) -------------------------------------------
 function destroyWallpaper() {
-  if (workerw && wallpaperWin && !wallpaperWin.isDestroyed()) { try { workerw.detach(wallpaperWin); } catch (e) {} }
-  if (wallpaperWin && !wallpaperWin.isDestroyed()) { try { wallpaperWin.destroy(); } catch (e) {} }
-  wallpaperWin = null;
+  for (const w of wallpaperWins) {
+    if (workerw && w && !w.isDestroyed()) { try { workerw.detach(w); } catch (e) {} }
+    if (w && !w.isDestroyed()) { try { w.destroy(); } catch (e) {} }
+  }
+  wallpaperWins = [];
+}
+
+// Create one wallpaper window for a single display and attach it behind that monitor's icons.
+function createWallpaperWindow(pack, disp) {
+  const b = disp.bounds; // device-independent pixels; Electron places it on the right monitor
+  const opts = {
+    x: b.x, y: b.y, width: b.width, height: b.height,
+    show: false, frame: false, skipTaskbar: true,
+    backgroundColor: '#000000', icon: ICON, webPreferences: webPrefs(),
+  };
+  if (process.platform !== 'win32') { opts.type = 'desktop'; opts.focusable = false; }
+
+  const win = new BrowserWindow(opts);
+  wallpaperWins.push(win);
+
+  if (pack.type === 'static') {
+    win.loadFile(STATIC_VIEWER, { query: { img: pathToFileURL(pack.entry).href } });
+  } else {
+    win.loadFile(pack.entry);
+  }
+  win.webContents.once('did-finish-load', () => pushAllSettings(win, pack));
+  win.once('ready-to-show', () => {
+    if (win.isDestroyed()) return;
+    win.show();
+    if (process.platform === 'win32') {
+      if (workerw) {
+        const phys = screen.dipToScreenRect(null, b); // physical pixels for SetWindowPos
+        const res = workerw.attach(win, { x: phys.x, y: phys.y, width: phys.width, height: phys.height });
+        if (!res.ok) console.error('[wallpaper] WorkerW attach failed (via=' + res.via + ')');
+      }
+    } else {
+      try { win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch (e) {}
+    }
+  });
+  return win;
+}
+
+// Change which display(s) the wallpaper renders on and re-apply the active pack.
+function selectDisplay(value) {
+  config.targetDisplay = value; // 'all' | <id number> | 'primary'
+  saveConfig();
+  if (config.activePackId) applyWallpaper(config.activePackId);
+  refreshTray();
+  if (launcherWin && !launcherWin.isDestroyed()) launcherWin.webContents.send('displays:changed', value);
 }
 
 function applyWallpaper(id) {
@@ -103,34 +174,9 @@ function applyWallpaper(id) {
   if (!pack) { console.warn('[wallpaper] unknown pack:', id); return false; }
   destroyWallpaper();
 
-  const { width, height } = screen.getPrimaryDisplay().size;
-  const opts = {
-    width, height, x: 0, y: 0, show: false, frame: false, skipTaskbar: true,
-    backgroundColor: '#000000', icon: ICON, webPreferences: webPrefs(),
-  };
-  // macOS/Linux: desktop-level window (ambient). Windows gets WorkerW reparenting below.
-  if (process.platform !== 'win32') { opts.type = 'desktop'; opts.focusable = false; }
-
-  wallpaperWin = new BrowserWindow(opts);
-  if (pack.type === 'static') {
-    // Render the image cover-filled via the built-in viewer.
-    wallpaperWin.loadFile(STATIC_VIEWER, { query: { img: pathToFileURL(pack.entry).href } });
-  } else {
-    wallpaperWin.loadFile(pack.entry);
-  }
-  wallpaperWin.webContents.once('did-finish-load', () => pushAllSettings(wallpaperWin, pack));
-  wallpaperWin.once('ready-to-show', () => {
-    if (!wallpaperWin || wallpaperWin.isDestroyed()) return;
-    wallpaperWin.show();
-    if (process.platform === 'win32') {
-      if (workerw) {
-        const res = workerw.attach(wallpaperWin, { x: 0, y: 0, width, height });
-        if (!res.ok) console.error('[wallpaper] WorkerW attach failed (via=' + res.via + ')');
-      }
-    } else {
-      try { wallpaperWin.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch (e) {}
-    }
-  });
+  const displays = targetDisplays();
+  console.log('[wallpaper] applying', id, 'on', displays.length, 'display(s)');
+  for (const disp of displays) createWallpaperWindow(pack, disp);
 
   config.activePackId = id;
   saveConfig();
@@ -187,11 +233,22 @@ function refreshTray() {
   const packItems = packs.length
     ? packs.map((p) => ({ label: p.name, type: 'radio', checked: p.id === active, click: () => applyWallpaper(p.id) }))
     : [{ label: '(no packs found)', enabled: false }];
+  const sel = config.targetDisplay || 'primary';
+  const displayItems = [
+    { label: 'All screens', type: 'radio', checked: sel === 'all', click: () => selectDisplay('all') },
+    { label: 'Primary screen', type: 'radio', checked: sel === 'primary', click: () => selectDisplay('primary') },
+    { type: 'separator' },
+    ...listDisplays().map((d) => ({
+      label: d.label + (d.primary ? ' (primary)' : '') + '  ' + d.width + '×' + d.height,
+      type: 'radio', checked: sel === d.id, click: () => selectDisplay(d.id),
+    })),
+  ];
   const menu = Menu.buildFromTemplate([
     { label: 'SamuelWize Wallpapers', enabled: false },
     { type: 'separator' },
     { label: 'Open Gallery…  (Ctrl+Alt+W)', click: openLauncher },
     { label: 'Wallpaper', submenu: packItems },
+    { label: 'Screen', submenu: displayItems },
     { type: 'separator' },
     { label: 'Play active in window', enabled: !!active, click: () => playInWindow(active) },
     { type: 'separator' },
@@ -222,9 +279,11 @@ ipcMain.handle('wallpapers:setSetting', (_e, id, key, value) => {
   config.packSettings[id] = config.packSettings[id] || {};
   config.packSettings[id][key] = value;
   saveConfig();
-  if (id === config.activePackId) pushSetting(wallpaperWin, key, value);
+  if (id === config.activePackId) for (const w of wallpaperWins) pushSetting(w, key, value);
   return true;
 });
+ipcMain.handle('displays:list', () => ({ displays: listDisplays(), target: config.targetDisplay || 'primary' }));
+ipcMain.handle('displays:select', (_e, value) => { selectDisplay(value); return true; });
 ipcMain.handle('wallpapers:addImage', async () => {
   const res = await dialog.showOpenDialog(launcherWin || undefined, {
     title: 'Add an image wallpaper', properties: ['openFile'],
@@ -257,6 +316,6 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => { /* stay alive in the tray */ });
 app.on('before-quit', () => {
   quitting = true;
-  if (workerw && wallpaperWin && !wallpaperWin.isDestroyed()) { try { workerw.detach(wallpaperWin); } catch (e) {} }
+  if (workerw) for (const w of wallpaperWins) { if (w && !w.isDestroyed()) { try { workerw.detach(w); } catch (e) {} } }
 });
 app.on('will-quit', () => { globalShortcut.unregisterAll(); });
