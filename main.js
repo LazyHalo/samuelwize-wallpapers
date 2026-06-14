@@ -153,6 +153,7 @@ function createWallpaperWindow(pack, disp) {
 // Rebuild every wallpaper window from the per-display assignments (config.displayPacks).
 function renderWallpapers() {
   destroyWallpaper();
+  paused = false;
   config.displayPacks = config.displayPacks || {};
   const displays = screen.getAllDisplays();
   let n = 0;
@@ -277,8 +278,52 @@ function detectConflicts() {
   });
 }
 
-// --- auto-pause (filled in P5b) ---------------------------------------------
-function updateAutoPause() { /* P5b */ }
+// --- auto-pause when a fullscreen app is foreground -------------------------
+let paused = false;
+let pauseTimer = null;
+
+function monitorPhysRects() {
+  return screen.getAllDisplays().map((d) => screen.dipToScreenRect(null, d.bounds));
+}
+function pauseAll() {
+  paused = true;
+  for (const e of wallpaperWins) {
+    if (e.win && !e.win.isDestroyed()) {
+      try { e.win.webContents.setBackgroundThrottling(true); e.win.hide(); } catch (er) {}
+    }
+  }
+  console.log('[autopause] paused (fullscreen app)');
+}
+function resumeAll() {
+  paused = false;
+  for (const e of wallpaperWins) {
+    if (!e.win || e.win.isDestroyed()) continue;
+    try {
+      e.win.webContents.setBackgroundThrottling(false);
+      e.win.show();
+      const disp = screen.getAllDisplays().find((d) => d.id === e.displayId);
+      if (disp && workerw) {
+        const phys = screen.dipToScreenRect(null, disp.bounds);
+        workerw.attach(e.win, { x: phys.x, y: phys.y, width: phys.width, height: phys.height });
+      }
+    } catch (er) {}
+  }
+  console.log('[autopause] resumed');
+}
+function checkFullscreen() {
+  if (config.autoPause === false || !workerw) return;
+  const fs = workerw.isFullscreenForeground(monitorPhysRects());
+  if (fs && !paused) pauseAll();
+  else if (!fs && paused) resumeAll();
+}
+function updateAutoPause() {
+  if (pauseTimer) { clearInterval(pauseTimer); pauseTimer = null; }
+  if (config.autoPause !== false && process.platform === 'win32') {
+    pauseTimer = setInterval(checkFullscreen, 2000);
+  } else if (paused) {
+    resumeAll();
+  }
+}
 
 // --- tray -------------------------------------------------------------------
 function refreshTray() {

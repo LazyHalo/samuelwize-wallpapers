@@ -38,6 +38,8 @@ function init() {
       GetParent: user32.func('uintptr_t __stdcall GetParent(uintptr_t)'),
       SetWindowPos: user32.func('bool __stdcall SetWindowPos(uintptr_t, uintptr_t, int, int, int, int, uint)'),
       GetWindowRect: user32.func('bool __stdcall GetWindowRect(uintptr_t, _Out_ RECT *)'),
+      GetForegroundWindow: user32.func('uintptr_t __stdcall GetForegroundWindow()'),
+      GetClassNameW: user32.func('int __stdcall GetClassNameW(uintptr_t, char16_t *, int)'),
       ShowWindow: user32.func('bool __stdcall ShowWindow(uintptr_t, int)'),
       SystemParametersInfoW: user32.func('bool __stdcall SystemParametersInfoW(uint, uint, str16, uint)'),
     };
@@ -157,4 +159,30 @@ function setDesktopWallpaper(imgPath) {
   }
 }
 
-module.exports = { init, attach, detach, setDesktopWallpaper, isAvailable: () => init() };
+// Class names that are the shell/desktop, not a real foreground app.
+const SHELL_CLASSES = ['Progman', 'WorkerW', 'Shell_TrayWnd', 'Windows.UI.Core.CoreWindow', 'XamlExplorerHostIslandWindow', 'ForegroundStaging', ''];
+function classNameOf(hwnd) {
+  const buf = Buffer.alloc(256 * 2);
+  const n = fns.GetClassNameW(hwnd, buf, 256);
+  return buf.toString('utf16le', 0, Math.max(0, n) * 2);
+}
+
+// True if a real (non-shell) foreground window covers an entire monitor — i.e. a
+// fullscreen game or video. `rects` are the monitors' physical bounds {x,y,width,height}.
+function isFullscreenForeground(rects) {
+  if (!init()) return false;
+  try {
+    const hwnd = fns.GetForegroundWindow();
+    if (isNull(hwnd)) return false;
+    if (SHELL_CLASSES.includes(classNameOf(hwnd))) return false;
+    const r = {};
+    fns.GetWindowRect(hwnd, r);
+    for (const m of (rects || [])) {
+      if (r.left <= m.x + 2 && r.top <= m.y + 2 &&
+          r.right >= m.x + m.width - 2 && r.bottom >= m.y + m.height - 2) return true;
+    }
+    return false;
+  } catch (e) { return false; }
+}
+
+module.exports = { init, attach, detach, setDesktopWallpaper, isFullscreenForeground, isAvailable: () => init() };
