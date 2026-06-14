@@ -1,6 +1,7 @@
 const { app, BrowserWindow, Tray, Menu, globalShortcut, screen, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
+const { execFile } = require('child_process');
 const { pathToFileURL } = require('url');
 const registry = require('./core/registry');
 
@@ -253,6 +254,32 @@ function addStaticImagePack(filePath) {
   return id;
 }
 
+// --- preferences: start with Windows ----------------------------------------
+function getAutostart() {
+  try { return app.getLoginItemSettings().openAtLogin; } catch (e) { return false; }
+}
+function setAutostart(on) {
+  try { app.setLoginItemSettings({ openAtLogin: !!on, args: ['--autostarted'] }); } catch (e) {}
+}
+
+// --- detect other wallpaper hosts (Lively / Wallpaper Engine) ---------------
+function detectConflicts() {
+  return new Promise((resolve) => {
+    if (process.platform !== 'win32') return resolve([]);
+    execFile('tasklist', ['/fo', 'csv', '/nh'], { windowsHide: true }, (err, stdout) => {
+      if (err || !stdout) return resolve([]);
+      const low = stdout.toLowerCase();
+      const found = [];
+      if (low.includes('lively.exe') || low.includes('livelywpf') || low.includes('lively.player')) found.push('Lively Wallpaper');
+      if (low.includes('wallpaper64.exe') || low.includes('wallpaper32.exe') || low.includes('wallpaperengine')) found.push('Wallpaper Engine');
+      resolve(found);
+    });
+  });
+}
+
+// --- auto-pause (filled in P5b) ---------------------------------------------
+function updateAutoPause() { /* P5b */ }
+
 // --- tray -------------------------------------------------------------------
 function refreshTray() {
   if (!tray) return;
@@ -296,6 +323,9 @@ function refreshTray() {
     { label: 'Per screen', submenu: screenItems },
     { type: 'separator' },
     { label: 'Play in window', enabled: !!primaryPackId(), click: () => playInWindow(null) },
+    { type: 'separator' },
+    { label: 'Start with Windows', type: 'checkbox', checked: getAutostart(), click: (mi) => { setAutostart(mi.checked); } },
+    { label: 'Pause on fullscreen apps', type: 'checkbox', checked: config.autoPause !== false, click: (mi) => { config.autoPause = mi.checked; saveConfig(); updateAutoPause(); } },
     { type: 'separator' },
     { label: 'Quit', click: () => { quitting = true; app.quit(); } },
   ]);
@@ -363,6 +393,10 @@ ipcMain.handle('wallpapers:setDesktopWallpaper', (_e, id) => {
   if (!pack || pack.type !== 'static' || !workerw) return false;
   return workerw.setDesktopWallpaper(pack.entry);
 });
+ipcMain.handle('app:getPrefs', () => ({ autostart: getAutostart(), autoPause: config.autoPause !== false }));
+ipcMain.handle('app:setAutostart', (_e, on) => { setAutostart(on); refreshTray(); return getAutostart(); });
+ipcMain.handle('app:setAutoPause', (_e, on) => { config.autoPause = !!on; saveConfig(); updateAutoPause(); refreshTray(); return config.autoPause; });
+ipcMain.handle('app:conflicts', () => detectConflicts());
 
 // --- lifecycle --------------------------------------------------------------
 app.whenReady().then(() => {
@@ -379,8 +413,10 @@ app.whenReady().then(() => {
   }
   try { tray = new Tray(ICON); } catch (e) { tray = null; }
   refreshTray();
-  openLauncher();
+  // When launched at login, boot straight to the tray (don't pop the gallery).
+  if (!process.argv.includes('--autostarted')) openLauncher();
   renderWallpapers();
+  updateAutoPause();
   try { globalShortcut.register('Control+Alt+W', openLauncher); } catch (e) {}
   screen.on('display-added', renderWallpapers);
   screen.on('display-removed', renderWallpapers);

@@ -13,6 +13,10 @@ contextBridge.exposeInMainWorld('wallpaperApp', {
   setDesktopWallpaper: (id) => ipcRenderer.invoke('wallpapers:setDesktopWallpaper', id),
   listDisplays: () => ipcRenderer.invoke('displays:list'),
   selectDisplay: (value) => ipcRenderer.invoke('displays:select', value),
+  getPrefs: () => ipcRenderer.invoke('app:getPrefs'),
+  setAutostart: (on) => ipcRenderer.invoke('app:setAutostart', on),
+  setAutoPause: (on) => ipcRenderer.invoke('app:setAutoPause', on),
+  conflicts: () => ipcRenderer.invoke('app:conflicts'),
   onChanged: (cb) => {
     const handler = () => cb();
     ipcRenderer.on('wallpapers:changed', handler);

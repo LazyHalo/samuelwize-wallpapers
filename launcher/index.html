@@ -80,11 +80,16 @@
   .rangewrap{display:flex;align-items:center;gap:8px}
   .rangewrap .val{color:var(--gold);min-width:30px;text-align:right;font-variant-numeric:tabular-nums}
   .empty{color:var(--muted);font-size:14px;padding:40px 0}
+  .banner{background:#3a2c12;border:1px solid var(--gold);color:#f0d89a;border-radius:10px;padding:10px 14px;margin-bottom:18px;font-size:13px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .banner button{background:transparent;border:1px solid var(--gold);color:#f0d89a;border-radius:6px;padding:4px 10px;font-size:12px;cursor:pointer}
   footer{margin-top:30px;color:var(--muted);font-size:11.5px;line-height:1.6}
+  .pref{display:flex;align-items:center;gap:8px;color:var(--bone);font-size:12.5px;margin-bottom:9px;cursor:pointer}
+  .pref input{accent-color:var(--gold);width:15px;height:15px}
   footer code{color:var(--bone);background:#000;padding:1px 6px;border-radius:4px}
 </style>
 </head>
 <body>
+  <div id="conflict" class="banner" style="display:none"></div>
   <header>
     <div class="brand"><img src="../build/icon.png" alt="" class="logo" /><h1>SamuelWize Wallpapers</h1></div>
     <div class="hdr-right">
@@ -97,7 +102,9 @@
   <div class="grid" id="grid"></div>
   <div class="empty" id="empty" style="display:none">No wallpaper packs found in <code>wallpapers/</code>.</div>
   <footer>
-    Drop a new pack folder (with a <code>wallpaper.json</code>) into <code>wallpapers/</code> and reopen the gallery to see it here.
+    <label class="pref"><input type="checkbox" id="prefAutostart" /> Start with Windows</label>
+    <label class="pref"><input type="checkbox" id="prefAutoPause" /> Pause wallpapers when a fullscreen app is open</label>
+    <div style="margin-top:10px">Drop a new pack folder (with a <code>wallpaper.json</code>) into <code>wallpapers/</code> and reopen the gallery to see it here.</div>
   </footer>
 
 <script>
@@ -244,8 +251,30 @@
     if (id) await render();
   };
 
+  async function loadPrefs(){
+    const p = await window.wallpaperApp.getPrefs();
+    document.getElementById('prefAutostart').checked = !!p.autostart;
+    document.getElementById('prefAutoPause').checked = !!p.autoPause;
+  }
+  document.getElementById('prefAutostart').onchange = (e) => window.wallpaperApp.setAutostart(e.target.checked);
+  document.getElementById('prefAutoPause').onchange = (e) => window.wallpaperApp.setAutoPause(e.target.checked);
+
+  async function checkConflicts(){
+    const el = document.getElementById('conflict');
+    const c = await window.wallpaperApp.conflicts();
+    if (c && c.length){
+      el.innerHTML = '';
+      const span = document.createElement('span');
+      span.textContent = c.join(' and ') + (c.length>1?' are':' is') + ' running and may cover SamuelWize Wallpapers — close ' + (c.length>1?'them':'it') + ' so your wallpaper shows.';
+      const btn = document.createElement('button'); btn.textContent = 'Dismiss'; btn.onclick = () => { el.style.display='none'; };
+      el.append(span, btn); el.style.display = 'flex';
+    } else { el.style.display = 'none'; }
+  }
+
   window.wallpaperApp.onChanged(() => render());
   render();
+  loadPrefs();
+  checkConflicts();
 </script>
 </body>
 </html>
