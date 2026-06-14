@@ -44,6 +44,36 @@ Fix once (any one of these):
 We are **not code-signing** (no certificate), so installs may show a SmartScreen prompt.
 To sign later, set `CSC_LINK`/`CSC_KEY_PASSWORD` (a .pfx) — see electron-builder docs.
 
+## Publishing updates (auto-update)
+
+The installed app auto-updates from **GitHub Releases** at
+`https://github.com/LazyHalo/samuelwize-wallpapers` (configured in `build.publish`).
+On launch (and every 6h) it checks `latest.yml` there, downloads a newer installer in the
+background, and installs it on the next restart (the launcher shows a "Restart now" banner).
+
+### One-time setup
+1. Create a **public** repo `LazyHalo/samuelwize-wallpapers` on GitHub (empty is fine).
+2. Create a Personal Access Token: github.com/settings/tokens → *Generate new token (classic)*
+   → scope **`repo`** → copy it (keep it secret).
+
+### Cut a release
+1. Bump `"version"` in `package.json` (e.g. `0.1.0` → `0.1.1`). Updates only trigger when the
+   published version is higher than the installed one.
+2. In PowerShell:
+   ```powershell
+   $env:GH_TOKEN = "<your token>"
+   npm run release
+   ```
+   This builds the installer + `latest.yml` and uploads them to a GitHub Release (draft by
+   default — publish the draft on GitHub to make it live, or it auto-publishes per config).
+3. Installed apps pick it up automatically within a few hours, or immediately via tray →
+   *Check for updates*.
+
+Notes:
+- The app is **unsigned**, so SmartScreen may warn on each update's installer. Add a code-sign
+  cert (`CSC_LINK`/`CSC_KEY_PASSWORD`) to remove that.
+- `npm run dist:win` (no publish) just builds locally + writes `dist/latest.yml`.
+
 ## Cross-platform
 `npm run dist:mac` / `npm run dist:linux` exist but must run on those OSes (electron-builder
 can't make a signed mac build from Windows). The behind-the-icons WorkerW logic is

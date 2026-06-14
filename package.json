@@ -13,7 +13,8 @@
     "dist": "electron-builder",
     "dist:win": "electron-builder --win",
     "dist:mac": "electron-builder --mac",
-    "dist:linux": "electron-builder --linux"
+    "dist:linux": "electron-builder --linux",
+    "release": "electron-builder --win --publish always"
   },
   "dependencies": {
     "electron-updater": "^6.8.9",
@@ -26,6 +27,13 @@
   "build": {
     "appId": "com.samuelwize.wallpapers",
     "productName": "SamuelWize Wallpapers",
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "LazyHalo",
+        "repo": "samuelwize-wallpapers"
+      }
+    ],
     "files": [
       "main.js",
       "preload.js",
