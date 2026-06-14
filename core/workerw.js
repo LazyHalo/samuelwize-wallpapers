@@ -36,6 +36,7 @@ function init() {
       GetParent: user32.func('uintptr_t __stdcall GetParent(uintptr_t)'),
       SetWindowPos: user32.func('bool __stdcall SetWindowPos(uintptr_t, uintptr_t, int, int, int, int, uint)'),
       ShowWindow: user32.func('bool __stdcall ShowWindow(uintptr_t, int)'),
+      SystemParametersInfoW: user32.func('bool __stdcall SystemParametersInfoW(uint, uint, str16, uint)'),
     };
     // Prototype for the EnumWindows callback.
     fns.EnumProto = koffi.proto('bool __stdcall EnumWindowsProc(uintptr_t hwnd, intptr_t lparam)');
@@ -128,4 +129,18 @@ function detach(win) {
   }
 }
 
-module.exports = { init, attach, detach, isAvailable: () => init() };
+// Set the real Windows desktop wallpaper (persists outside our app). imgPath must be a
+// local file. Returns true on success.
+function setDesktopWallpaper(imgPath) {
+  if (!init()) return false;
+  const SPI_SETDESKWALLPAPER = 0x0014;
+  const SPIF_UPDATEINIFILE = 0x01, SPIF_SENDCHANGE = 0x02;
+  try {
+    return !!fns.SystemParametersInfoW(SPI_SETDESKWALLPAPER, 0, imgPath, SPIF_UPDATEINIFILE | SPIF_SENDCHANGE);
+  } catch (e) {
+    console.error('[workerw] setDesktopWallpaper failed:', e.message);
+    return false;
+  }
+}
+
+module.exports = { init, attach, detach, setDesktopWallpaper, isAvailable: () => init() };

@@ -1,4 +1,4 @@
-const { app, BrowserWindow, Tray, Menu, globalShortcut, screen, ipcMain } = require('electron');
+const { app, BrowserWindow, Tray, Menu, globalShortcut, screen, ipcMain, dialog } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -8,6 +8,7 @@ const APP_DIR = __dirname;
 const ICON = path.join(APP_DIR, 'build', 'icon.png');
 const PRELOAD = path.join(APP_DIR, 'preload.js');
 const LAUNCHER = path.join(APP_DIR, 'launcher', 'index.html');
+const STATIC_VIEWER = path.join(APP_DIR, 'static-viewer.html');
 
 // Windows "behind the icons" wallpaper via the WorkerW technique (no native build —
 // koffi calls user32 directly). Ambient behind icons; real input happens in Play mode.
@@ -111,7 +112,12 @@ function applyWallpaper(id) {
   if (process.platform !== 'win32') { opts.type = 'desktop'; opts.focusable = false; }
 
   wallpaperWin = new BrowserWindow(opts);
-  wallpaperWin.loadFile(pack.entry);
+  if (pack.type === 'static') {
+    // Render the image cover-filled via the built-in viewer.
+    wallpaperWin.loadFile(STATIC_VIEWER, { query: { img: pathToFileURL(pack.entry).href } });
+  } else {
+    wallpaperWin.loadFile(pack.entry);
+  }
   wallpaperWin.webContents.once('did-finish-load', () => pushAllSettings(wallpaperWin, pack));
   wallpaperWin.once('ready-to-show', () => {
     if (!wallpaperWin || wallpaperWin.isDestroyed()) return;
@@ -146,6 +152,31 @@ function playInWindow(id) {
   playWin.loadFile(pack.entry);
   playWin.once('ready-to-show', () => { playWin.show(); playWin.focus(); });
   playWin.on('closed', () => { playWin = null; });
+}
+
+// --- add a static-image pack from a picked file -----------------------------
+function userWallpapersDir() { return path.join(app.getPath('userData'), 'wallpapers'); }
+
+function slugify(s) {
+  return String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'image';
+}
+
+function addStaticImagePack(filePath) {
+  const base = path.basename(filePath);
+  const name = base.replace(/\.[^.]+$/, '');
+  let id = slugify(name);
+  const root = userWallpapersDir();
+  fs.mkdirSync(root, { recursive: true });
+  let dir = path.join(root, id), n = 2;
+  while (fs.existsSync(dir)) { id = slugify(name) + '-' + n++; dir = path.join(root, id); }
+  fs.mkdirSync(dir, { recursive: true });
+  fs.copyFileSync(filePath, path.join(dir, base));
+  const manifest = {
+    id, name, type: 'static', entry: base, thumbnail: base,
+    author: '', description: 'Static image wallpaper.', interactive: false,
+  };
+  fs.writeFileSync(path.join(dir, 'wallpaper.json'), JSON.stringify(manifest, null, 2));
+  return id;
 }
 
 // --- tray -------------------------------------------------------------------
@@ -193,6 +224,23 @@ ipcMain.handle('wallpapers:setSetting', (_e, id, key, value) => {
   saveConfig();
   if (id === config.activePackId) pushSetting(wallpaperWin, key, value);
   return true;
+});
+ipcMain.handle('wallpapers:addImage', async () => {
+  const res = await dialog.showOpenDialog(launcherWin || undefined, {
+    title: 'Add an image wallpaper', properties: ['openFile'],
+    filters: [{ name: 'Images', extensions: ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'avif'] }],
+  });
+  if (res.canceled || !res.filePaths.length) return null;
+  try {
+    const id = addStaticImagePack(res.filePaths[0]);
+    refreshTray();
+    return id;
+  } catch (e) { console.error('[addImage]', e.message); return null; }
+});
+ipcMain.handle('wallpapers:setDesktopWallpaper', (_e, id) => {
+  const pack = getPack(id);
+  if (!pack || pack.type !== 'static' || !workerw) return false;
+  return workerw.setDesktopWallpaper(pack.entry);
 });
 
 // --- lifecycle --------------------------------------------------------------
