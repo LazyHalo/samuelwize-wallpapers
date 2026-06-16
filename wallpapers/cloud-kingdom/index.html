@@ -56,7 +56,7 @@
   <div id="flu" class="hud"><div id="fluf"></div></div>
   <div id="flul" class="hud">FLUTE</div>
   <div id="song" class="hud"><div id="songf"></div></div>
-  <div id="hBR" class="hud">CLICK / PRESS = PLAY &middot; 1-6 = WORLD<br>WASD move &middot; depth &uarr;&darr; &middot; SPACE jump &middot; Z flute</div>
+  <div id="hBR" class="hud">CTRL+ALT+P = PLAY &middot; 1-6 = WORLD<br>WASD move &middot; depth &uarr;&darr; &middot; SPACE jump &middot; Z flute</div>
   <button id="snd">&#9834; SOUND: OFF</button>
 </div>
 <audio id="song-audio" loop preload="auto">
@@ -145,7 +145,7 @@ function updateHUD(){
   document.body.classList.add('playing');
   if(el.stage) el.stage.textContent=world.name.replace(/^THE /,'');
   el.hBR.innerHTML = G.mode==='attract'
-    ? 'ATTRACT MODE &middot; CLICK = PLAY<br>1-6 = SELECT WORLD'
+    ? 'ATTRACT MODE &middot; CTRL+ALT+P = PLAY<br>1-6 = SELECT WORLD'
     : 'WASD/ARROWS move &middot; depth &uarr;&darr; &middot; SPACE/X jump<br>Z flute &middot; 1-6 world &middot; R restart';
   el.hpf.style.width=G.resolve+'%';
   el.hpf.style.background = G.resolve>30 ? 'linear-gradient(#e8c97a,#caa44e)' : 'linear-gradient(#d98c4a,#9c4a2a)';
@@ -998,7 +998,7 @@ function drawAttract(){
   ctx.fillStyle=C.muted; ctx.font='7px "Press Start 2P",monospace';
   ctx.fillText('A SAMUELWIZE JOURNEY',W/2,136);
   ctx.fillStyle=C.goldHi; ctx.font='9px "Press Start 2P",monospace';
-  if(Math.floor(G.t*1.6)%2===0) ctx.fillText('CLICK / PRESS  TO  PLAY',W/2,172);
+  if(Math.floor(G.t*1.6)%2===0) ctx.fillText('CTRL+ALT+P  TO  PLAY',W/2,172);
   ctx.fillStyle=C.muted; ctx.font='6px "Press Start 2P",monospace';
   ctx.fillText('ATTRACT MODE — let it run as your scene',W/2,198);
   ctx.textAlign='left';

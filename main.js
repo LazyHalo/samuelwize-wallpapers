@@ -30,8 +30,15 @@ let tray = null;
 let launcherWin = null;     // the gallery / control panel
 let wallpaperWins = [];     // [{ win, packId, displayId }] — one per assigned display
 let playWin = null;         // "play in a window" (full input)
+let playMode = null;        // { displayId, packId } when a wallpaper is raised for in-place play
+let clickWatch = null;      // interval polling for the opt-in "click desktop to play" trigger
+let lastBtnDown = false;    // edge-detect state for the click watcher
+let playIdleTimer = null;   // while in Play mode: returns to ambient after PLAY_IDLE_MS idle
+let playLastActivity = 0;   // timestamp (ms) of the last input seen in Play mode
+let playLastCursor = null;  // last sampled cursor point, to detect mouse movement
+const PLAY_IDLE_MS = 30000; // auto-return after 30s with no mouse/keyboard input
 let quitting = false;
-let config = {};            // { displayPacks:{[id]:packId}, packSettings, targetDisplay }
+let config = {};            // { displayPacks:{[id]:packId}, packSettings, targetDisplay, clickToPlay }
 
 // --- config persistence -----------------------------------------------------
 function configPath() { return path.join(app.getPath('userData'), 'config.json'); }
@@ -118,7 +125,7 @@ function openLauncher() {
   if (launcherWin && !launcherWin.isDestroyed()) { launcherWin.show(); launcherWin.focus(); return; }
   launcherWin = new BrowserWindow({
     width: 1100, height: 740, minWidth: 720, minHeight: 480, show: false,
-    backgroundColor: '#14110c', title: 'SamuelWize Wallpapers', icon: ICON,
+    backgroundColor: '#0d1c11', title: 'SamuelWize Wallpapers', icon: ICON,
     webPreferences: webPrefs(),
   });
   launcherWin.setMenuBarVisibility(false);
@@ -129,6 +136,8 @@ function openLauncher() {
 
 // --- wallpaper (behind the icons) -------------------------------------------
 function destroyWallpaper() {
+  playMode = null; // any raised play window is among these and is about to be torn down
+  if (playIdleTimer) { clearInterval(playIdleTimer); playIdleTimer = null; }
   for (const e of wallpaperWins) {
     const w = e.win;
     if (workerw && w && !w.isDestroyed()) { try { workerw.detach(w); } catch (er) {} }
@@ -255,6 +264,131 @@ function playInWindow(id) {
   playWin.on('closed', () => { playWin = null; });
 }
 
+// --- play in place (raise the behind-icons wallpaper for full input) ---------
+// Behind the icons, Windows Explorer eats all input, so the games never leave attract
+// mode. "Play mode" detaches the wallpaper on one monitor from the WorkerW layer and
+// re-shows it as a focusable, on-top, full-monitor window — real mouse/keyboard reach
+// the game. The other monitors keep their ambient attract. Esc (or the toggle) drops it
+// back behind the icons by rebuilding the window in a clean attract state.
+
+// Which display the cursor is currently over (where Play mode should act).
+function displayUnderCursor() {
+  try { return screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).id; }
+  catch (e) { return screen.getPrimaryDisplay().id; }
+}
+
+// Generic "start playing" nudge: focus the canvas and synthesize the first interaction.
+// golden-road listens for `click`; cloud-kingdom for `pointerdown` — fire both so either
+// game leaves attract immediately on entering Play mode.
+const PLAY_KICK_JS = `(function(){try{
+  var c=document.querySelector('canvas'); if(!c)return;
+  if(c.focus) c.focus();
+  var x=c.clientWidth/2, y=c.clientHeight/2, o={bubbles:true,cancelable:true,clientX:x,clientY:y};
+  try{ c.dispatchEvent(new PointerEvent('pointerdown',o)); }catch(e){}
+  c.dispatchEvent(new MouseEvent('mousedown',o));
+  c.dispatchEvent(new MouseEvent('click',o));
+}catch(e){}})();`;
+
+// Keyboard inside a play window counts as activity; Esc exits Play mode.
+function onPlayInput(_event, input) {
+  if (input.type === 'keyDown' || input.type === 'keyUp') playLastActivity = Date.now();
+  if (input.type === 'keyDown' && input.key === 'Escape') exitPlayMode();
+}
+
+// While in Play mode, sample mouse movement/clicks (keyboard is handled by onPlayInput)
+// and drop back to ambient attract once nothing has happened for PLAY_IDLE_MS.
+function playIdleTick() {
+  if (!playMode) { if (playIdleTimer) { clearInterval(playIdleTimer); playIdleTimer = null; } return; }
+  try {
+    const p = screen.getCursorScreenPoint();
+    if (!playLastCursor || p.x !== playLastCursor.x || p.y !== playLastCursor.y) {
+      playLastActivity = Date.now(); playLastCursor = p;
+    }
+  } catch (e) {}
+  if (workerw && workerw.isLeftButtonDown()) playLastActivity = Date.now();
+  if (Date.now() - playLastActivity >= PLAY_IDLE_MS) exitPlayMode();
+}
+
+function enterPlayMode(displayId) {
+  if (playMode) { if (playMode.displayId === displayId) return; exitPlayMode(); }
+  const entry = wallpaperWins.find((e) => e.displayId === displayId);
+  if (!entry || !entry.win || entry.win.isDestroyed()) return; // no wallpaper on that monitor
+  const disp = screen.getAllDisplays().find((d) => d.id === displayId);
+  if (!disp) return;
+  const win = entry.win;
+
+  if (workerw) { try { workerw.detach(win); } catch (e) {} }
+  try {
+    win.setBounds(disp.bounds);          // DIP bounds for this monitor
+    win.setSkipTaskbar(false);
+    win.setAlwaysOnTop(true, 'screen-saver');
+    win.show();
+    win.focus();
+    win.webContents.on('before-input-event', onPlayInput);
+    win.webContents.executeJavaScript(PLAY_KICK_JS).catch(() => {});
+  } catch (e) { console.warn('[playmode] enter failed:', e.message); return; }
+
+  playMode = { displayId, packId: entry.packId };
+  playLastActivity = Date.now();
+  try { playLastCursor = screen.getCursorScreenPoint(); } catch (e) { playLastCursor = null; }
+  if (playIdleTimer) clearInterval(playIdleTimer);
+  playIdleTimer = setInterval(playIdleTick, 1000);
+  console.log('[playmode] entered on display', displayId);
+  refreshTray();
+}
+
+function exitPlayMode() {
+  if (!playMode) return;
+  const { displayId, packId } = playMode;
+  playMode = null;
+  if (playIdleTimer) { clearInterval(playIdleTimer); playIdleTimer = null; }
+  const idx = wallpaperWins.findIndex((e) => e.displayId === displayId);
+  const disp = screen.getAllDisplays().find((d) => d.id === displayId);
+  const pack = getPack(packId);
+
+  // Tear down the raised window and rebuild it behind the icons (clean attract state).
+  if (idx !== -1) {
+    const w = wallpaperWins[idx].win;
+    if (w && !w.isDestroyed()) {
+      try { w.webContents.removeListener('before-input-event', onPlayInput); } catch (e) {}
+      try { w.setAlwaysOnTop(false); } catch (e) {}
+      if (workerw) { try { workerw.detach(w); } catch (e) {} }
+      try { w.destroy(); } catch (e) {}
+    }
+    wallpaperWins.splice(idx, 1);
+  }
+  if (pack && disp) createWallpaperWindow(pack, disp);
+  console.log('[playmode] exited on display', displayId);
+  refreshTray();
+}
+
+function togglePlayMode() {
+  if (playMode) exitPlayMode();
+  else enterPlayMode(displayUnderCursor());
+}
+
+// --- opt-in "click desktop to play" -----------------------------------------
+// Polls the global left-button state; on a fresh press while the desktop shell is the
+// foreground surface (so the click landed on our wallpaper, not another app), enters
+// Play mode on the monitor under the cursor. Off by default — when on, ordinary desktop
+// clicks (empty-space, rubber-band select) will also start the game.
+function clickWatchTick() {
+  if (!workerw || playMode) { lastBtnDown = workerw ? workerw.isLeftButtonDown() : false; return; }
+  const down = workerw.isLeftButtonDown();
+  if (down && !lastBtnDown && workerw.isDesktopForeground()) {
+    const id = displayUnderCursor();
+    if (wallpaperWins.some((e) => e.displayId === id)) enterPlayMode(id);
+  }
+  lastBtnDown = down;
+}
+function updateClickToPlay() {
+  if (clickWatch) { clearInterval(clickWatch); clickWatch = null; }
+  if (config.clickToPlay && process.platform === 'win32' && workerw) {
+    lastBtnDown = workerw.isLeftButtonDown(); // avoid firing on a click that's already held
+    clickWatch = setInterval(clickWatchTick, 70);
+  }
+}
+
 // --- add a static-image pack from a picked file -----------------------------
 function userWallpapersDir() { return path.join(app.getPath('userData'), 'wallpapers'); }
 
@@ -368,7 +502,7 @@ function resumeAll() {
   console.log('[autopause] resumed');
 }
 function checkFullscreen() {
-  if (config.autoPause === false || !workerw) return;
+  if (config.autoPause === false || !workerw || playMode) return;
   const fs = workerw.isFullscreenForeground(monitorPhysRects());
   if (fs && !paused) pauseAll();
   else if (!fs && paused) resumeAll();
@@ -424,6 +558,11 @@ function refreshTray() {
     { label: 'Set wallpaper (to “Apply to”)', submenu: packItems },
     { label: 'Per screen', submenu: screenItems },
     { type: 'separator' },
+    (playMode
+      ? { label: 'Exit Play mode  (Esc)', click: () => exitPlayMode() }
+      : { label: 'Play here  (Ctrl+Alt+P)', enabled: wallpaperWins.length > 0, click: () => enterPlayMode(displayUnderCursor()) }),
+    { label: 'Click desktop to play', type: 'checkbox', checked: !!config.clickToPlay,
+      click: (mi) => { config.clickToPlay = mi.checked; saveConfig(); updateClickToPlay(); } },
     { label: 'Play in window', enabled: !!primaryPackId(), click: () => playInWindow(null) },
     { type: 'separator' },
     (updateState.status === 'ready'
@@ -462,6 +601,10 @@ ipcMain.handle('wallpapers:getActive', () => primaryPackId());
 ipcMain.handle('wallpapers:apply', (_e, id, target) => assignPack(id, target));
 ipcMain.handle('wallpapers:clearDisplay', (_e, displayId) => { clearDisplay(displayId); return true; });
 ipcMain.handle('wallpapers:playWindow', (_e, id) => { playInWindow(id); return true; });
+ipcMain.handle('playmode:enter', (_e, displayId) => { enterPlayMode(displayId != null ? displayId : displayUnderCursor()); return !!playMode; });
+ipcMain.handle('playmode:exit', () => { exitPlayMode(); return true; });
+ipcMain.handle('playmode:toggle', () => { togglePlayMode(); return !!playMode; });
+ipcMain.handle('playmode:state', () => playMode);
 ipcMain.handle('wallpapers:getSettings', (_e, id) => {
   const pack = getPack(id);
   if (!pack) return null;
@@ -480,7 +623,11 @@ ipcMain.handle('displays:list', () => {
   const displays = listDisplays().map((d) => {
     const pid = dp[d.id] || null;
     const pack = pid ? getPack(pid) : null;
-    return { ...d, packId: pid, packName: pack ? pack.name : null };
+    return {
+      ...d, packId: pid, packName: pack ? pack.name : null,
+      packThumb: pack && pack.thumbnail ? pathToFileURL(pack.thumbnail).href : null,
+      packType: pack ? pack.type : null,
+    };
   });
   return { displays, target: config.targetDisplay || 'all' };
 });
@@ -530,6 +677,20 @@ ipcMain.handle('app:checkForUpdates', () => { checkForUpdatesManual(); return up
 ipcMain.handle('app:restartToUpdate', () => { quitAndInstall(); return true; });
 
 // --- lifecycle --------------------------------------------------------------
+// Single-instance lock: only one copy may drive the desktop. Without this, launching
+// the app again (e.g. clicking the shortcut while it's already autostarted in the tray)
+// spins up a second instance, and the two fight over the WorkerW layer — wallpapers
+// flicker, show the wrong pack, or don't show at all. A second launch just surfaces the
+// existing gallery instead.
+const gotInstanceLock = app.requestSingleInstanceLock();
+if (!gotInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', () => {
+    if (launcherWin && launcherWin.isDestroyed()) launcherWin = null;
+    openLauncher();
+  });
+
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   config = loadConfig();
@@ -549,8 +710,10 @@ app.whenReady().then(() => {
   if (!process.argv.includes('--autostarted')) openLauncher();
   renderWallpapers();
   updateAutoPause();
+  updateClickToPlay();
   initAutoUpdate();
   try { globalShortcut.register('Control+Alt+W', openLauncher); } catch (e) {}
+  try { globalShortcut.register('Control+Alt+P', togglePlayMode); } catch (e) {}
   screen.on('display-added', renderWallpapers);
   screen.on('display-removed', renderWallpapers);
 });
@@ -561,3 +724,5 @@ app.on('before-quit', () => {
   if (workerw) for (const e of wallpaperWins) { if (e.win && !e.win.isDestroyed()) { try { workerw.detach(e.win); } catch (er) {} } }
 });
 app.on('will-quit', () => { globalShortcut.unregisterAll(); });
+
+} // end single-instance guard

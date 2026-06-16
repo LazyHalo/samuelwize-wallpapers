@@ -42,6 +42,7 @@ function init() {
       GetClassNameW: user32.func('int __stdcall GetClassNameW(uintptr_t, char16_t *, int)'),
       ShowWindow: user32.func('bool __stdcall ShowWindow(uintptr_t, int)'),
       SystemParametersInfoW: user32.func('bool __stdcall SystemParametersInfoW(uint, uint, str16, uint)'),
+      GetAsyncKeyState: user32.func('short __stdcall GetAsyncKeyState(int)'),
     };
     // Prototype for the EnumWindows callback.
     fns.EnumProto = koffi.proto('bool __stdcall EnumWindowsProc(uintptr_t hwnd, intptr_t lparam)');
@@ -185,4 +186,28 @@ function isFullscreenForeground(rects) {
   } catch (e) { return false; }
 }
 
-module.exports = { init, attach, detach, setDesktopWallpaper, isFullscreenForeground, isAvailable: () => init() };
+// True when the desktop shell itself is the foreground surface — i.e. a click right now
+// lands on the desktop (and so, behind the icons, on our wallpaper) rather than in some
+// other app. Used to gate the opt-in "click desktop to play" trigger.
+function isDesktopForeground() {
+  if (!init()) return false;
+  try {
+    const hwnd = fns.GetForegroundWindow();
+    if (isNull(hwnd)) return true; // no foreground app == desktop has focus
+    return SHELL_CLASSES.includes(classNameOf(hwnd));
+  } catch (e) { return false; }
+}
+
+// True if the primary (left, swapped-aware) mouse button is currently held down.
+// The high bit (0x8000) means "down right now"; callers track edges themselves.
+const VK_LBUTTON = 0x01;
+function isLeftButtonDown() {
+  if (!init()) return false;
+  try { return (fns.GetAsyncKeyState(VK_LBUTTON) & 0x8000) !== 0; }
+  catch (e) { return false; }
+}
+
+module.exports = {
+  init, attach, detach, setDesktopWallpaper, isFullscreenForeground,
+  isDesktopForeground, isLeftButtonDown, isAvailable: () => init(),
+};

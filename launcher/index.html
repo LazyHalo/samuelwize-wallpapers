@@ -8,12 +8,12 @@
 <style>
   :root{
     --gold:#D0B472; --bone:#EFE9E1; --olive:#1B1A14; --muted:#A89A6E;
-    --card:#221f17; --card-edge:#3a3322; --bg:#14110c;
+    --card:#16271a; --card-edge:#2e5235; --bg:#0d1c11;
   }
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{height:100%}
   body{
-    background:radial-gradient(1200px 700px at 70% -10%, #241f15 0%, var(--bg) 60%);
+    background:radial-gradient(1200px 700px at 70% -10%, #1f6b39 0%, var(--bg) 60%);
     color:var(--bone); font-family:'Segoe UI',system-ui,Arial,sans-serif;
     overflow-y:auto; padding:28px 32px 48px;
   }
@@ -28,17 +28,31 @@
   .addbtn{background:transparent;color:var(--gold);border:1px solid var(--card-edge);border-radius:8px;padding:7px 12px;font:inherit;font-size:12.5px;cursor:pointer}
   .addbtn:hover{border-color:var(--gold)}
   .screensel{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12.5px}
-  .screensel select{background:#1a170f;color:var(--bone);border:1px solid var(--card-edge);border-radius:8px;padding:6px 9px;font:inherit;font-size:12.5px;cursor:pointer}
+  .screensel select{background:#122414;color:var(--bone);border:1px solid var(--card-edge);border-radius:8px;padding:6px 9px;font:inherit;font-size:12.5px;cursor:pointer}
   .screensel select:hover{border-color:var(--gold)}
   .screens{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:22px}
-  .mon{background:var(--card);border:1px solid var(--card-edge);border-radius:10px;padding:10px 12px;min-width:190px}
+  .mon{background:var(--card);border:1px solid var(--card-edge);border-radius:10px;padding:10px 12px;min-width:210px;transition:border-color .15s,box-shadow .15s}
+  .mon.set{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset}
   .mon-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
   .mon-name{font-size:12.5px;font-weight:600;color:var(--bone)}
   .mon-res{font-size:11px;color:var(--muted)}
-  .mon-pack{margin-top:6px;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--gold)}
+  .mon-body{display:flex;gap:10px;margin-top:8px;align-items:center}
+  .mon-thumb{width:64px;height:36px;flex:none;border-radius:5px;border:1px solid var(--card-edge);background:#000 center/cover no-repeat;position:relative}
+  .mon-thumb .empty-dot{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:10px}
+  .mon-thumb .check{position:absolute;top:-6px;right:-6px;width:16px;height:16px;border-radius:50%;background:var(--gold);color:var(--olive);font-size:10px;font-weight:700;display:flex;align-items:center;justify-content:center}
+  .mon-info{flex:1;min-width:0}
+  .mon-info select{width:100%;background:#122414;color:var(--bone);border:1px solid var(--card-edge);border-radius:7px;padding:7px 8px;font:inherit;font-size:12.5px;cursor:pointer}
+  .mon-info select:hover{border-color:var(--gold)}
+  .mon.set .mon-info select{color:var(--gold)}
+  .mon-pack{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--gold)}
   .mon-pack.none{color:var(--muted)}
-  .mon-clear{background:transparent;border:1px solid var(--card-edge);color:var(--muted);border-radius:6px;padding:2px 7px;font-size:12px;cursor:pointer}
+  .mon-pack .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mon-clear{background:transparent;border:1px solid var(--card-edge);color:var(--muted);border-radius:6px;padding:2px 7px;font-size:12px;cursor:pointer;flex:none}
   .mon-clear:hover{border-color:var(--gold);color:var(--gold)}
+  #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%) translateY(20px);background:var(--gold);color:var(--olive);
+    font-weight:600;font-size:13px;padding:10px 18px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.5);
+    opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
   .card{
     background:var(--card);border:1px solid var(--card-edge);border-radius:12px;overflow:hidden;
@@ -56,7 +70,7 @@
   .name{font-size:15px;font-weight:600;color:var(--bone)}
   .desc{font-size:12.5px;line-height:1.5;color:var(--muted);flex:1}
   .runon{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:12px;color:var(--muted)}
-  .runon select{flex:1;background:#1a170f;color:var(--bone);border:1px solid var(--card-edge);border-radius:7px;padding:7px 9px;font:inherit;font-size:12.5px;cursor:pointer}
+  .runon select{flex:1;background:#122414;color:var(--bone);border:1px solid var(--card-edge);border-radius:7px;padding:7px 9px;font:inherit;font-size:12.5px;cursor:pointer}
   .runon select:hover{border-color:var(--gold)}
   .row{display:flex;gap:8px;margin-top:8px}
   button{
@@ -65,7 +79,7 @@
   }
   .apply{background:var(--gold);color:var(--olive);font-weight:700;flex:1}
   .apply:hover{background:#e0c98c}
-  .apply:disabled{background:#3a3322;color:var(--muted);cursor:default}
+  .apply:disabled{background:#2e5235;color:var(--muted);cursor:default}
   .play{background:transparent;color:var(--bone);border-color:var(--card-edge)}
   .play:hover{border-color:var(--gold);color:var(--gold)}
   .gear{background:transparent;color:var(--bone);border-color:var(--card-edge);padding:9px 11px}
@@ -75,7 +89,7 @@
   .settings.open{display:flex}
   .field{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12.5px}
   .field>label{color:var(--muted)}
-  .field select{background:#1a170f;color:var(--bone);border:1px solid var(--card-edge);border-radius:6px;padding:5px 8px;font:inherit;font-size:12px;max-width:60%}
+  .field select{background:#122414;color:var(--bone);border:1px solid var(--card-edge);border-radius:6px;padding:5px 8px;font:inherit;font-size:12px;max-width:60%}
   .field input[type=range]{accent-color:var(--gold)}
   .field input[type=checkbox]{accent-color:var(--gold);width:16px;height:16px}
   .rangewrap{display:flex;align-items:center;gap:8px}
@@ -88,7 +102,7 @@
   .lockbadge{position:absolute;top:10px;left:10px;background:rgba(0,0,0,.72);color:var(--gold);border:1px solid var(--gold);font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;letter-spacing:.3px}
   .keywrap{display:none;flex-direction:column;gap:7px;margin-top:9px}
   .keywrap.open{display:flex}
-  .keywrap input{background:#1a170f;color:var(--bone);border:1px solid var(--card-edge);border-radius:7px;padding:8px 9px;font:inherit;font-size:12.5px}
+  .keywrap input{background:#122414;color:var(--bone);border:1px solid var(--card-edge);border-radius:7px;padding:8px 9px;font:inherit;font-size:12.5px}
   .keymsg{font-size:12px;min-height:14px}
   footer{margin-top:30px;color:var(--muted);font-size:11.5px;line-height:1.6}
   .pref{display:flex;align-items:center;gap:8px;color:var(--bone);font-size:12.5px;margin-bottom:9px;cursor:pointer}
@@ -107,10 +121,11 @@
       <button id="addImg" class="addbtn">+ Add image</button>
     </div>
   </header>
-  <div class="sub">Each screen can show a different wallpaper. On a wallpaper, pick <b>Run on</b> a screen (or All) and click <b>Apply</b>. The strip below shows what's on each screen.</div>
+  <div class="sub">Each screen can show a different wallpaper. Use the dropdown on each screen below to pick its game — it applies instantly, and screens are independent.</div>
   <div class="screens" id="screens"></div>
   <div class="grid" id="grid"></div>
   <div class="empty" id="empty" style="display:none">No wallpaper packs found in <code>wallpapers/</code>.</div>
+  <div id="toast"></div>
   <footer>
     <label class="pref"><input type="checkbox" id="prefAutostart" /> Start with Windows</label>
     <label class="pref"><input type="checkbox" id="prefAutoPause" /> Pause wallpapers when a fullscreen app is open</label>
@@ -131,6 +146,11 @@
     thumb.className = 'thumb';
     if (p.thumbnail) thumb.style.backgroundImage = `url("${p.thumbnail}")`;
     else { const n = document.createElement('div'); n.className='noimg'; n.textContent='no preview'; thumb.appendChild(n); }
+    // Hover a live pack to play its animated preview; fall back to the still thumbnail.
+    if (p.preview && p.thumbnail) {
+      el.addEventListener('mouseenter', () => { thumb.style.backgroundImage = `url("${p.preview}")`; });
+      el.addEventListener('mouseleave', () => { thumb.style.backgroundImage = `url("${p.thumbnail}")`; });
+    }
     if (p.active) { const b=document.createElement('div'); b.className='badge'; b.textContent='ACTIVE'; thumb.appendChild(b); }
     const tag = document.createElement('div'); tag.className='tag';
     tag.textContent = p.interactive ? 'interactive' : p.type; thumb.appendChild(tag);
@@ -170,25 +190,11 @@
     }
     const onLine = document.createElement('div'); onLine.className='desc'; onLine.style.color='var(--gold)';
     if (p.onScreens && p.onScreens.length) onLine.textContent = 'On: ' + p.onScreens.join(', ');
+    else { onLine.style.color='var(--muted)'; onLine.textContent = 'Pick this in a screen above to show it.'; }
 
-    // "Run on [monitor]" — pick the target screen and apply in one step.
-    const runon = document.createElement('div'); runon.className='runon';
-    const rlbl = document.createElement('span'); rlbl.textContent = 'Run on';
-    const sel = document.createElement('select');
-    const opts = [{ value:'all', label:'All screens' }];
-    for (const d of (displays||[])) opts.push({ value:String(d.id), label:`${d.label}${d.primary?' (primary)':''}` });
-    for (const o of opts){ const el=document.createElement('option'); el.value=o.value; el.textContent=o.label; sel.appendChild(el); }
-    const onIds = (displays||[]).filter(d => d.packId === p.id).map(d => String(d.id));
-    sel.value = onIds.length === 1 ? onIds[0] : 'all';
-    runon.append(rlbl, sel);
-
+    // Assignment now lives in the per-screen dropdowns (the screens strip). Cards are a
+    // browsable gallery: hover for a live preview, plus Play / Set-as-desktop where relevant.
     const row = document.createElement('div'); row.className='row';
-    const apply = document.createElement('button'); apply.className='apply'; apply.textContent='Apply';
-    apply.onclick = async () => {
-      let t = sel.value; if (/^\d+$/.test(t)) t = parseInt(t, 10);
-      apply.textContent = 'Applying…'; await window.wallpaperApp.apply(p.id, t);
-    };
-    row.appendChild(apply);
     if (p.interactive){
       const play = document.createElement('button'); play.className='play'; play.textContent='Play';
       play.onclick = () => window.wallpaperApp.playWindow(p.id);
@@ -200,9 +206,8 @@
       dt.onclick = async () => { await window.wallpaperApp.setDesktopWallpaper(p.id); const t=dt.textContent; dt.textContent='Set ✓'; setTimeout(()=>dt.textContent=t,1200); };
       row.appendChild(dt);
     }
-    body.append(name, desc);
-    if (onLine.textContent) body.append(onLine);
-    body.append(runon, row);
+    body.append(name, desc, onLine);
+    if (row.childElementCount) body.append(row);
 
     if (p.hasSettings){
       const panel = document.createElement('div'); panel.className='settings';
@@ -258,7 +263,7 @@
 
   async function render(){
     const [packs, disp] = await Promise.all([window.wallpaperApp.list(), window.wallpaperApp.listDisplays()]);
-    renderScreens(disp);
+    renderScreens(disp, packs);
     grid.innerHTML = '';
     if (!packs.length){ empty.style.display='block'; countEl.textContent=''; return; }
     empty.style.display='none';
@@ -280,24 +285,60 @@
     el.append(span, btn); el.style.display = 'flex';
   }
 
-  function renderScreens({ displays }){
+  function renderScreens({ displays }, packs){
     screensEl.innerHTML = '';
+    // Only packs that can actually be assigned (locked-but-unpurchased can't).
+    const assignable = (packs || []).filter(p => !(p.locked && !p.unlocked));
     for (const d of displays){
-      const mon = document.createElement('div'); mon.className = 'mon';
+      const mon = document.createElement('div'); mon.className = 'mon' + (d.packName ? ' set' : '');
       const top = document.createElement('div'); top.className='mon-top';
       const nm = document.createElement('div'); nm.className='mon-name'; nm.textContent = d.label + (d.primary?' (primary)':'');
       const res = document.createElement('div'); res.className='mon-res'; res.textContent = d.width + '×' + d.height;
       top.append(nm, res);
-      const pk = document.createElement('div'); pk.className = 'mon-pack' + (d.packName ? '' : ' none');
-      const lbl = document.createElement('span'); lbl.textContent = d.packName || 'Not set'; pk.append(lbl);
-      if (d.packName){
-        const x = document.createElement('button'); x.className='mon-clear'; x.textContent='✕'; x.title='Clear this screen';
-        x.onclick = async () => { await window.wallpaperApp.clearDisplay(d.id); };
-        pk.append(x);
+
+      // Visual readout of what's actually on this screen: a thumbnail + a check when set.
+      const bodyRow = document.createElement('div'); bodyRow.className='mon-body';
+      const th = document.createElement('div'); th.className='mon-thumb';
+      if (d.packThumb) {
+        th.style.backgroundImage = `url("${d.packThumb}")`;
+        const ck = document.createElement('div'); ck.className='check'; ck.textContent='✓'; th.appendChild(ck);
+      } else {
+        const e = document.createElement('div'); e.className='empty-dot'; e.textContent='—'; th.appendChild(e);
       }
-      mon.append(top, pk);
+
+      // Per-screen game picker — the one source of truth for what shows on this screen.
+      // Choosing a pack applies instantly to THIS screen only; "Off" clears it.
+      const info = document.createElement('div'); info.className='mon-info';
+      const sel = document.createElement('select');
+      const off = document.createElement('option'); off.value=''; off.textContent='— Off —'; sel.appendChild(off);
+      for (const p of assignable){
+        const o = document.createElement('option'); o.value = p.id; o.textContent = p.name;
+        sel.appendChild(o);
+      }
+      sel.value = d.packId || '';
+      sel.onchange = async () => {
+        const pid = sel.value;
+        if (!pid){ await window.wallpaperApp.clearDisplay(d.id); toast('Cleared ' + d.label); return; }
+        sel.disabled = true;
+        const ok = await window.wallpaperApp.apply(pid, d.id);
+        sel.disabled = false;
+        const nm2 = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].textContent : pid;
+        if (ok) toast('✓ ' + nm2 + ' → ' + d.label);
+        else { sel.value = d.packId || ''; toast('Could not apply to ' + d.label); }
+      };
+      info.append(sel);
+      bodyRow.append(th, info);
+      mon.append(top, bodyRow);
       screensEl.appendChild(mon);
     }
+  }
+
+  let toastTimer = null;
+  function toast(msg){
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.classList.add('show');
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2600);
   }
 
   document.getElementById('addImg').onclick = async () => {

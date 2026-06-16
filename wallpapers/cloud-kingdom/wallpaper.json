@@ -6,7 +6,7 @@
   "thumbnail": "thumb.png",
   "preview": "preview.gif",
   "author": "SamuelWize",
-  "description": "A living 16-bit desktop. SamuelWize journeys through six song-synced worlds on the pathway to Machu Picchu. Auto-cycles in attract mode; click/press to play. Photosensitivity-graded.",
+  "description": "A living 16-bit desktop. SamuelWize journeys through six song-synced worlds on the pathway to Machu Picchu. Auto-cycles in attract mode; press Ctrl+Alt+P to play. Photosensitivity-graded.",
   "interactive": true,
   "settings": [
     {

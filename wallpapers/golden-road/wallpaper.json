@@ -6,7 +6,7 @@
   "thumbnail": "thumb.jpg",
   "preview": "preview.gif",
   "author": "SamuelWize",
-  "description": "A living 16-bit arcade desktop. SamuelWize runs in attract mode across six song-synced worlds. Click to play; 1-6 switch stages, arrows/WASD move, Z attack, X jump.",
+  "description": "A living 16-bit arcade desktop. SamuelWize runs in attract mode across six song-synced worlds. Press Ctrl+Alt+P to play; 1-6 switch stages, arrows/WASD move, Z attack, X jump.",
   "interactive": true,
   "settings": [
     {

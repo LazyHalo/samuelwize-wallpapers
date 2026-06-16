@@ -4,3 +4,15 @@ dist/
 *.bak
 Thumbs.db
 .DS_Store
+
+# Paid / locked wallpaper packs — keep their source OUT of the public repo.
+# (They still ship bundled-locked in the built installer; this only protects the source.)
+wallpapers/dungeon-dash/
+wallpapers/floating-world/
+wallpapers/star-cruise/
+wallpapers/coast-to-coast/
+wallpapers/baobab-circuit/
+
+# Capture scripts specific to paid packs (the generic preload-capture.js stays).
+tools/capture-floating-world.js
+tools/capture-star-cruise.js
