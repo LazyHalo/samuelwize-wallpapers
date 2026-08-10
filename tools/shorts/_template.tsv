@@ -1,0 +1,8 @@
+# Shorts cut list — TAB-separated. Copy to <pack-id>.tsv and edit.
+# Columns:  name <TAB> start <TAB> dur <TAB> loop <TAB> hook
+#   name   output filename (no spaces)        loop  none | boomerang
+#   start  seconds into the master to begin    hook  burned-in text; split lines with '|'
+#   dur    clip length in seconds                    keep each line <= ~16 chars (Press Start 2P is wide)
+# Lines starting with '#' are ignored. Use REAL TABs between columns, not spaces.
+hook-a	6	10	boomerang	MY WALLPAPER|IS A GAME
+hook-b	16	12	none	THIS RUNS|BEHIND MY|DESKTOP ICONS

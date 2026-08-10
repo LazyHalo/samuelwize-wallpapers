@@ -1,0 +1,21 @@
+# The Museum Between Worlds Shorts cut list. name	start	dur	loop	hook  (REAL tabs; "|" splits hook lines)
+# Master = .cap/mbw_film (960x540, f_%05d) scaled 2x NEAREST to 1920x1080. 200s total.
+# Beat map (seconds into the master), read off a contact sheet of the tour:
+#     0 hub, Wisp's opening line   12 I Japanese Garden   24 PAINTING I RESTORES (the seam)
+#    28 II Haunted Lighthouse      45 III Snow Village    66 hub, painting IV dark
+#    75 IV Desert Ruins           108 V Alien Jungle     133 hub, painting V restores
+#   141 VI Victorian Skyline      166 "THE HOLDER"       168 "Six lights, carried home."
+#   172 all six restored at once  176 coda back in the garden
+# CROSS-FADES TO DUSK (mean luma <15) - never let a cut span one:
+#   t=26.5-27.5   t=41   t=68.5   t=136-137.5   t=174.5-175.5
+# Measured by sampling luma every 15 frames; the first cut list crossed three of
+# them and the clips went black mid-hook. Re-measure if the tour is ever recaptured.
+# The seam moment (the gallery coming back to life) is best at t=166-174, NOT at the
+# t=24 restore - the hub is intrinsically dim and that beat only holds for ~3s before
+# the fade, whereas the finale runs bright (luma 74) for a clean 8 seconds.
+mbw-restore	166	8	none	MY WALLPAPER|JUST CAME|BACK TO LIFE
+mbw-nocombat	29	11	none	NO COMBAT.|JUST CLIMBING|AND FALLING
+mbw-behind	88	12	none	THIS RUNS|BEHIND MY|DESKTOP ICONS
+mbw-crystal	112	10	boomerang	LIVE WALLPAPER|YOU CAN|ACTUALLY PLAY
+mbw-embers	148	12	none	WALLPAPER|ENGINE? TRY|THIS INSTEAD
+mbw-sixlights	176	10	none	SIX PAINTINGS|SIX DEAD WORLDS|ONE LIGHT

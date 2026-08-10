@@ -54,6 +54,7 @@ function readPack(dir, source) {
       price: raw.price || '',
       store: raw.store || '',          // Lemon Squeezy checkout URL
       productId: raw.productId != null ? raw.productId : null, // LS product/variant id to match a license
+      msStoreId: raw.msStoreId || null, // Microsoft Store add-on Store ID (unlock via Store ownership)
       source: source || 'builtin',
     },
   };

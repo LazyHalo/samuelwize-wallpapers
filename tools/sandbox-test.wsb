@@ -1,0 +1,22 @@
+<Configuration>
+  <!-- Double-click this file (after enabling Windows Sandbox) to launch a clean
+       Windows that auto-installs your latest Store build for testing.
+       It maps your build + tools folders in read-only and runs sandbox-install.ps1. -->
+  <VGpu>Enable</VGpu>
+  <Networking>Enable</Networking>
+  <MappedFolders>
+    <MappedFolder>
+      <HostFolder>C:\Users\lazy_\Claude\Projects\Samuelwize stream compile\desktop-app\dist-store</HostFolder>
+      <SandboxFolder>C:\Users\WDAGUtilityAccount\Desktop\build</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+    <MappedFolder>
+      <HostFolder>C:\Users\lazy_\Claude\Projects\Samuelwize stream compile\desktop-app\tools</HostFolder>
+      <SandboxFolder>C:\Users\WDAGUtilityAccount\Desktop\tools</SandboxFolder>
+      <ReadOnly>true</ReadOnly>
+    </MappedFolder>
+  </MappedFolders>
+  <LogonCommand>
+    <Command>powershell.exe -NoExit -ExecutionPolicy Bypass -File C:\Users\WDAGUtilityAccount\Desktop\tools\sandbox-install.ps1</Command>
+  </LogonCommand>
+</Configuration>

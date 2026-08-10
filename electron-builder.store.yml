@@ -1,0 +1,82 @@
+# ===========================================================================
+# Profile: MICROSOFT STORE  (MSIX / .appx, uploaded in Partner Center)
+# Build with:  npm run dist:store
+# Output:      dist-store/   (keeps Store artifacts separate from the web dist/)
+# Updater:     OFF  <-- gated in main.js via process.windowsStore (the Store
+#                       delivers updates; electron-updater must NOT self-update).
+# ---------------------------------------------------------------------------
+# NOTE: there is deliberately NO `publish` block here. Store packages are
+# uploaded by hand in Partner Center, not pushed to GitHub.
+# ===========================================================================
+appId: com.samuelwize.wallpapers
+productName: SamuelWize Wallpapers
+
+files:
+  - main.js
+  - preload.js
+  - static-viewer.html
+  - core/**
+  - launcher/**
+  - build/icon.png
+  # PHASE 1 Store edition: ships ONLY the free packs. With no locked packs in
+  # the list, the gallery shows no Unlock buttons / license box / bundle banner
+  # (all gated on p.locked), so there are NO external Lemon Squeezy links ->
+  # compliant with Microsoft Store commerce policy (10.8.7).
+  # PHASE 2 (later): re-add paid packs here once they're wired to Microsoft Store
+  # add-ons (IAP via the Store Services SDK) instead of Lemon Squeezy.
+  - wallpapers/cloud-kingdom/**      # free
+  - wallpapers/golden-road/**        # free
+  # PHASE 2 — paid packs, sold via Microsoft Store add-ons (durable IAP; unlock via ownership).
+  - wallpapers/star-cruise/**        # add-on 9P9MD50FR4TQ
+  - wallpapers/baobab-circuit/**     # add-on 9PH3JRNM3W1H
+  - wallpapers/coast-to-coast/**     # add-on 9NL1XTFWCMWQ
+  - wallpapers/dungeon-dash/**       # add-on 9NQZTK0NR56J
+  - wallpapers/floating-world/**     # add-on 9N7D37RZNDXK
+  - wallpapers/last-light/**         # add-on 9PBGR487LHC0
+  - wallpapers/six-gates-of-doom/**  # add-on 9PCLZZKL4L20
+  - wallpapers/fishing-in-hell/**    # add-on 9NWDDFCHKLDZ
+  - wallpapers/goblin-courier/**     # add-on 9PN8TF2L4WKF
+  - wallpapers/pixel-souls/**        # add-on 9NKN2L4RJJ6S
+  - wallpapers/museum-between-worlds/**   # add-on 9NK03Q8NMP14  (world-drop #1, new engine, 30 Jul 2026)
+  - "!wallpapers/museum-between-worlds/docs/**"
+  - wallpapers/star-cruise-cockpit/**      # add-on 9P9KMS01RKTJ  (world-drop #2, controls fixed 31 Jul 2026)
+
+asarUnpack:
+  - "**/node_modules/koffi/**"
+
+# Bundle the Microsoft Store commerce helper (WinRT bridge) into the package.
+# Built by tools/build-msstore-helper.ps1 -> resources/msstore/SamuelWizeStore.exe
+extraResources:
+  - from: native/msstore/publish/SamuelWizeStore.exe
+    to: msstore/SamuelWizeStore.exe
+
+directories:
+  output: dist-store
+  buildResources: build
+
+win:
+  target:
+    - appx
+  # NOTE: deliberately UNSIGNED. Partner Center re-signs the package on
+  # submission, so this is the correct artifact to upload. (Signing locally
+  # needs a newer signtool than the bundled one; see tools/sign-for-test.ps1
+  # if you want to sideload-test in a VM.)
+
+appx:
+  # ---- Fill these THREE values from Partner Center -----------------------
+  # Partner Center -> your app -> Product management -> Product identity
+  identityName: SamuelWizeWallpapers.SamuelWizeWallpapers
+  publisher: CN=F98D1CD8-099A-4051-92BC-DF6887FB2928
+  publisherDisplayName: SamuelWize Wallpapers
+  # ------------------------------------------------------------------------
+  applicationId: SamuelWizeWallpapers              # no spaces; must start with a letter
+  backgroundColor: "#1a1a2e"
+  showNameOnTiles: false   # wordmark is baked into the tile art (build/appx); avoid double text
+  languages:
+    - en-US
+
+# ---------------------------------------------------------------------------
+# Auto-updater gating: DONE in main.js (initAutoUpdate + checkForUpdatesManual
+# early-return on process.windowsStore; tray shows "Updates managed by Microsoft
+# Store"). No further action needed here.
+# ---------------------------------------------------------------------------

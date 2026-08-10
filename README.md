@@ -77,6 +77,26 @@ static-viewer.html   host page for static-image packs
 build/icon.png       app/tray icon
 ```
 
+## Attribution & compatibility
+
+SamuelWize Wallpapers is an independent, standalone app — **not** a fork of, and
+it contains no source code from, the Lively Wallpaper project. It is *compatible*
+with the Lively format: it reads Lively-style manifests (`LivelyInfo.json` /
+`project.json`) and its packs implement Lively's documented
+`window.livelyPropertyListener` settings convention. That is interoperability
+with a published format and documented interface — no Lively code is copied or
+redistributed.
+
+Lively Wallpaper is free and open-source software by **rocksdanister (Dani
+John)**, licensed under the Microsoft Public License (Ms-PL):
+https://github.com/rocksdanister/lively
+
+"Lively" and "Lively Wallpaper" are names of that original project and its
+author. SamuelWize Wallpapers is not affiliated with, sponsored by, or endorsed
+by the Lively Wallpaper project or its author.
+
+See [`ATTRIBUTION.md`](ATTRIBUTION.md) for the full notice.
+
 ## License
 
 UNLICENSED — © SamuelWize. Not for redistribution.

@@ -136,6 +136,7 @@
   const grid = document.getElementById('grid');
   const empty = document.getElementById('empty');
   const countEl = document.getElementById('count');
+  let IS_STORE = false; // Microsoft Store build? routes "Unlock" to Store in-app purchase
 
   function card(p, displays){
     const el = document.createElement('div');
@@ -164,11 +165,29 @@
     const name = document.createElement('div'); name.className='name'; name.textContent = p.name;
     const desc = document.createElement('div'); desc.className='desc'; desc.textContent = p.description || '';
 
-    // Locked (paid) pack not yet unlocked: show purchase + license-key entry instead of Apply.
+    // Locked (paid) pack not yet unlocked: show a purchase path instead of Apply.
     if (p.locked && !p.unlocked) {
       const buyRow = document.createElement('div'); buyRow.className='row';
       const buy = document.createElement('button'); buy.className='apply';
       buy.textContent = 'Unlock' + (p.price ? ' ' + p.price : '');
+      if (IS_STORE) {
+        // Microsoft Store build: buy through the Store's in-app purchase dialog. No license keys.
+        buy.onclick = async () => {
+          if (!p.msStoreId) { alert('This pack isn\'t available on the Microsoft Store yet.'); return; }
+          const label = buy.textContent; buy.textContent = 'Opening Store…'; buy.disabled = true;
+          const r = await window.wallpaperApp.purchaseStore(p.msStoreId);
+          if (r && r.ok && (r.status === 'Succeeded' || r.status === 'AlreadyPurchased')) { setTimeout(render, 400); }
+          else {
+            buy.textContent = label; buy.disabled = false;
+            if (r && r.status !== 'NotPurchased') alert('Could not complete the purchase: ' + ((r && (r.error || r.status)) || 'unknown'));
+          }
+        };
+        buyRow.append(buy);
+        body.append(name, desc, buyRow);
+        el.append(thumb, body);
+        return el;
+      }
+      // Web build: Lemon Squeezy checkout + license-key entry.
       buy.onclick = () => { if (p.store) window.wallpaperApp.checkout(p.store); else alert('Store link not set up yet.'); };
       const keyBtn = document.createElement('button'); keyBtn.className='play'; keyBtn.textContent='Have a key?';
       const keyWrap = document.createElement('div'); keyWrap.className='keywrap';
@@ -267,8 +286,22 @@
     grid.innerHTML = '';
     if (!packs.length){ empty.style.display='block'; countEl.textContent=''; return; }
     empty.style.display='none';
-    countEl.textContent = packs.length + ' pack' + (packs.length===1?'':'s');
-    packs.forEach(p => grid.appendChild(card(p, disp.displays)));
+    // One malformed pack must never take down the whole gallery. Before this,
+    // card() throwing on pack N meant packs N+1.. silently never rendered while
+    // the count still showed the full number (found 1 Aug 2026 via a stray test
+    // pack in userData). userData/wallpapers is user-extensible, so a customer
+    // dropping something odd in there could blank their own library.
+    let shown = 0, skipped = [];
+    packs.forEach(p => {
+      try { grid.appendChild(card(p, disp.displays)); shown++; }
+      catch (e) { skipped.push((p && p.id) || '(unknown)'); console.error('[launcher] skipped pack', p && p.id, e); }
+    });
+    if (skipped.length) {
+      countEl.textContent = shown + ' pack' + (shown===1?'':'s') + ' · ' + skipped.length + ' could not be loaded';
+      countEl.title = 'Could not load: ' + skipped.join(', ');
+    } else {
+      countEl.textContent = shown + ' pack' + (shown===1?'':'s');
+    }
     renderBundle(packs);
   }
 
@@ -385,7 +418,7 @@
   window.wallpaperApp.onUpdateStatus(renderUpdate);
 
   window.wallpaperApp.onChanged(() => render());
-  render();
+  window.wallpaperApp.isStoreBuild().then((v) => { IS_STORE = !!v; render(); }, () => render());
   loadPrefs();
   checkConflicts();
   window.wallpaperApp.getUpdateStatus().then(renderUpdate);

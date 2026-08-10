@@ -1,18 +1,98 @@
+# SamuelWize Wallpapers — desktop-app ignore rules
+#
+# ⚠ THIS REPO IS PUBLIC: https://github.com/LazyHalo/samuelwize-wallpapers
+# Everything not ignored here becomes readable by anyone the moment it's pushed.
+#
+# Rewritten 10 Aug 2026. The previous version named five paid packs explicitly —
+# correct when those were the whole catalogue, silently wrong once seven more
+# shipped. fishing-in-hell, goblin-courier, last-light, museum-between-worlds,
+# pixel-souls, six-gates-of-doom and star-cruise-cockpit were all untracked and
+# unignored, one `git add -A` away from being published.
+#
+# So the pack rule is now an ALLOWLIST, matching the build manifests: everything
+# is excluded, and free packs are named back in. A new pack is private by
+# default and has to be deliberately opted into the public repo.
+
+# ===========================================================================
+# WALLPAPER PACKS — allowlist. Deny everything, then re-admit the free ones.
+# ===========================================================================
+wallpapers/*
+!wallpapers/README.md
+!wallpapers/cloud-kingdom/
+!wallpapers/golden-road/
+
+# Capture scripts for paid packs leak level design by describing the tour.
+tools/capture-fishing-in-hell.js
+tools/capture-floating-world.js
+tools/capture-goblin-courier.js
+tools/capture-last-light.js
+tools/capture-museum-between-worlds.js
+tools/capture-pixel-souls.js
+tools/capture-pixel-souls-3d.js
+tools/capture-potion-shop-panic.js
+tools/capture-six-gates.js
+tools/capture-spectrum-of-shadows.js
+tools/capture-star-cruise.js
+tools/capture-star-cruise-cockpit.js
+
+# ===========================================================================
+# CAPTURE SCRATCH — gigabytes of PNG frames, every one reproducible
+# ===========================================================================
+.cap/
+cand_*.png
+*_frame.png
+g_check.png
+pal_*.png
+
+# ===========================================================================
+# BUILD OUTPUT + LARGE BINARIES
+# ===========================================================================
 node_modules/
 dist/
+dist-store/
+build/appx/
+native/msstore/bin/
+native/msstore/obj/
+native/msstore/publish/
+promo-assets/
+store-screenshots/
+*.appx
+*.msix
+*.msixbundle
+*.mp4
+*.mov
+*.gif
+
+# ===========================================================================
+# SECRETS — never commit
+# ===========================================================================
+tools/test-cert.pfx
+tools/test-cert.cer
+tools/.tools/
+*.pfx
+*.pem
+*.key
+.env
+.env.*
+
+# ===========================================================================
+# EDITOR / OS / BACKUP NOISE
+# ===========================================================================
 *.log
 *.bak
+*.bak-*
+*.orig
+*~
 Thumbs.db
+desktop.ini
 .DS_Store
 
-# Paid / locked wallpaper packs — keep their source OUT of the public repo.
-# (They still ship bundled-locked in the built installer; this only protects the source.)
-wallpapers/dungeon-dash/
-wallpapers/floating-world/
-wallpapers/star-cruise/
-wallpapers/coast-to-coast/
-wallpapers/baobab-circuit/
-
-# Capture scripts specific to paid packs (the generic preload-capture.js stays).
-tools/capture-floating-world.js
-tools/capture-star-cruise.js
+# ===========================================================================
+# DELIBERATELY TRACKED — the pipeline is the moat and it's worth versioning:
+#   main.js, preload.js, core/**, launcher/**
+#   tools/*.sh and the generic tools (build-shorts, shorts-from-master,
+#     check-build-manifest, wisp-composite, capture-cloud-kingdom/golden-road)
+#   tools/shorts/*.tsv          the cut lists
+#   electron-builder*.yml       the build manifests
+#   wallpapers/cloud-kingdom, wallpapers/golden-road   the two free packs
+# ===========================================================================

@@ -1,0 +1,8 @@
+# Six Gates of Doom Shorts cut list. name	start	dur	loop	hook  (REAL tabs; "|" splits hook lines)
+sg-isagame	5	10	none	MY WALLPAPER|IS A GAME
+sg-boss	10	12	none	POV: YOUR|DESKTOP HAS|A BOSS FIGHT
+sg-behind	15	12	none	THIS RUNS|BEHIND MY|DESKTOP ICONS
+sg-hell	20	12	none	SIX GATES|OF HELL
+sg-engine	25	12	none	WALLPAPER|ENGINE? TRY|THIS INSTEAD
+sg-rate	30	10	none	RATE THIS|DESKTOP|1-10
+# NOTE: a "sg-behind2" variant (fresh hook + fresh music, same seam beat) is built via rebuild-behind2.sh — not from this list (it uses a per-clip track).

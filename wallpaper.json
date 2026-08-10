@@ -1,0 +1,36 @@
+{
+  "id": "last-light",
+  "name": "SamuelWize — Last Light",
+  "type": "live",
+  "entry": "index.html",
+  "thumbnail": "thumb.png",
+  "preview": "preview.gif",
+  "author": "SamuelWize",
+  "description": "A living survival-horror zombie run — the slower, deadlier cousin of the Six Gates raycaster. A wisecracking survivor claws west across six nights toward a rescue beacon, guided by a chipper voice on the radio called The Signal… right up until the twist. Build an arsenal you keep night to night (wrench, pistol, shotgun, rifle, flare gun, nailgun — and a secret Gnomethrower for the six hidden gnomes), fetch each night's weapon crate to open the exit, and manage your Noise so you don't summon the horde. Six hand-built environments — outbreak suburbia under a starlit sky, a sodium-lit strip mall, a tiled hospital, a blood-moon farm, the flooded undercity, and the checkpoint that isn't what it seems. Auto-cycles all six nights in attract mode; press Ctrl+Alt+P to take control and play, again to hand it back. Photosensitivity-graded.",
+  "interactive": true,
+  "locked": true,
+  "price": "£2.99",
+  "store": "https://samuelwizewallpapers.lemonsqueezy.com/checkout/buy/0839ef66-5e4c-45b8-94b9-b4d7b68ef3fa",
+  "productId": 1153908,
+  "settings": [
+    {
+      "key": "world",
+      "type": "enum",
+      "label": "Night",
+      "default": 0,
+      "values": [
+        { "value": 0, "label": "Auto-cycle all nights" },
+        { "value": 1, "label": "Night 1 — Suburbia" },
+        { "value": 2, "label": "Night 2 — The Strip" },
+        { "value": 3, "label": "Night 3 — St. Jude's Hospital" },
+        { "value": 4, "label": "Night 4 — Blackwood Farm" },
+        { "value": 5, "label": "Night 5 — The Undercity" },
+        { "value": 6, "label": "Night 6 — The Checkpoint" }
+      ]
+    },
+    { "key": "audio",     "type": "bool", "label": "Play soundtrack", "default": false },
+    { "key": "volume",    "type": "int",  "label": "Volume", "default": 55, "min": 0, "max": 100, "step": 1 },
+    { "key": "hud",       "type": "bool", "label": "Show HUD", "default": true },
+    { "key": "scanlines", "type": "bool", "label": "CRT scanlines", "default": true }
+  ]
+}

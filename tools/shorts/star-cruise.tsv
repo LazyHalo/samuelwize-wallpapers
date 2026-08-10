@@ -1,0 +1,8 @@
+# Star Cruise Shorts cut list. name	start	dur	loop	hook  (REAL tabs; "|" splits hook lines)
+sc-isagame	5	10	boomerang	MY WALLPAPER|IS A GAME
+sc-patrol	10	12	none	SPACE PATROL|ON YOUR|DESKTOP
+sc-behind	15	12	none	THIS RUNS|BEHIND MY|DESKTOP ICONS
+sc-deep	20	12	boomerang	DEEP SPACE|DESKTOP
+sc-engine	25	12	none	WALLPAPER|ENGINE? TRY|THIS INSTEAD
+sc-which	30	10	none	WHICH ONE|SHOULD I|MAKE NEXT?
+# NOTE: a "sc-behind2" variant (fresh hook + fresh music, same seam beat) is built via rebuild-behind2.sh — not from this list (it uses a per-clip track).

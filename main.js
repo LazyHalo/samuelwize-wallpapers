@@ -6,6 +6,7 @@ const { pathToFileURL } = require('url');
 const { autoUpdater } = require('electron-updater');
 const registry = require('./core/registry');
 const license = require('./core/license');
+const msstore = require('./core/msstore');
 
 // Store / monetization config (the "unlock everything" bundle). Per-pack store details
 // live in each pack's wallpaper.json (locked/price/store/productId).
@@ -39,6 +40,7 @@ let playLastCursor = null;  // last sampled cursor point, to detect mouse moveme
 const PLAY_IDLE_MS = 30000; // auto-return after 30s with no mouse/keyboard input
 let quitting = false;
 let config = {};            // { displayPacks:{[id]:packId}, packSettings, targetDisplay, clickToPlay }
+let msOwned = [];           // Microsoft Store: ids of owned add-ons (Store build only)
 
 // --- config persistence -----------------------------------------------------
 function configPath() { return path.join(app.getPath('userData'), 'config.json'); }
@@ -66,11 +68,34 @@ function licenseMatches(lic, productId) {
 }
 // A pack is unlocked if it isn't locked, or a stored license matches its productId
 // (or the "unlock everything" bundle productId).
+function isMsOwned(pack) {
+  if (!pack || !pack.msStoreId) return false;
+  const want = String(pack.msStoreId).toLowerCase();
+  return msOwned.some((id) => String(id).toLowerCase().includes(want));
+}
 function isUnlocked(pack) {
   if (!pack || !pack.locked) return true;
+  if (isMsOwned(pack)) return true;                 // Microsoft Store add-on ownership
+  // Store build unlocks ONLY via Store ownership — ignore Lemon Squeezy keys (the web
+  // channel). The two builds can share %APPDATA%, so an LS key must not leak into the Store.
+  if (process.windowsStore) return false;
   const lics = config.licenses || [];
   const bid = bundleProductId();
   return lics.some((l) => licenseMatches(l, pack.productId) || (bid != null && licenseMatches(l, bid)));
+}
+// Refresh Microsoft Store ownership (Store build only); cache in config for offline use.
+async function refreshMsOwnership() {
+  if (!process.windowsStore || !msstore.available()) return;
+  try {
+    const res = await msstore.listOwned();
+    if (res && res.ok) {
+      msOwned = res.owned || [];
+      config.msOwned = msOwned;
+      saveConfig();
+      notifyLauncher();
+      refreshTray();
+    }
+  } catch (e) { console.warn('[msstore] refresh failed:', e.message); }
 }
 
 // --- displays ---------------------------------------------------------------
@@ -277,12 +302,20 @@ function displayUnderCursor() {
   catch (e) { return screen.getPrimaryDisplay().id; }
 }
 
-// Generic "start playing" nudge: focus the canvas and synthesize the first interaction.
-// golden-road listens for `click`; cloud-kingdom for `pointerdown` — fire both so either
-// game leaves attract immediately on entering Play mode.
+// Generic "start playing" nudge fired on entering Play mode. The global Ctrl+Alt+P
+// shortcut is consumed by Electron (see register() below), so each pack's own in-page
+// Ctrl+Alt+P handler — the one that flips it from the self-playing autopilot/attract
+// demo to hands-on play — never receives the key. This bridges that gap.
+//
+//   1. Preferred: call window.__wp.play(), the pack's explicit "hand control to the
+//      user" hook. The autopilot games (spectrum-of-shadows, last-light, six-gates)
+//      ignore stray clicks while in demo, so they REQUIRE this hook to leave autopilot.
+//   2. Fallback for older click-to-start packs (golden-road: `click`,
+//      cloud-kingdom: `pointerdown`): synthesize the first interaction.
 const PLAY_KICK_JS = `(function(){try{
-  var c=document.querySelector('canvas'); if(!c)return;
-  if(c.focus) c.focus();
+  var c=document.querySelector('canvas'); if(c&&c.focus) c.focus();
+  if(window.__wp && typeof window.__wp.play==='function'){ window.__wp.play(); return; }
+  if(!c)return;
   var x=c.clientWidth/2, y=c.clientHeight/2, o={bubbles:true,cancelable:true,clientX:x,clientY:y};
   try{ c.dispatchEvent(new PointerEvent('pointerdown',o)); }catch(e){}
   c.dispatchEvent(new MouseEvent('mousedown',o));
@@ -449,6 +482,7 @@ function setUpdateState(status, version) {
 }
 function initAutoUpdate() {
   if (!app.isPackaged) return; // no update feed when running from source
+  if (process.windowsStore) return; // Microsoft Store delivers updates; never self-update
   try {
     autoUpdater.autoDownload = true;
     autoUpdater.autoInstallOnAppQuit = true;
@@ -463,6 +497,7 @@ function initAutoUpdate() {
   } catch (e) { console.warn('[update] init failed:', e.message); }
 }
 function checkForUpdatesManual() {
+  if (process.windowsStore) { setUpdateState('idle'); return; } // updates come from the Store
   if (!app.isPackaged) { setUpdateState('dev'); return; }
   setUpdateState('checking');
   autoUpdater.checkForUpdates().catch((e) => { console.warn('[update]', e && e.message); setUpdateState('idle'); });
@@ -565,7 +600,9 @@ function refreshTray() {
       click: (mi) => { config.clickToPlay = mi.checked; saveConfig(); updateClickToPlay(); } },
     { label: 'Play in window', enabled: !!primaryPackId(), click: () => playInWindow(null) },
     { type: 'separator' },
-    (updateState.status === 'ready'
+    (process.windowsStore
+      ? { label: 'Updates managed by Microsoft Store', enabled: false }
+      : updateState.status === 'ready'
       ? { label: 'Restart to update' + (updateState.version ? ' to v' + updateState.version : ''), click: quitAndInstall }
       : updateState.status === 'checking' ? { label: 'Checking for updates…', enabled: false }
       : updateState.status === 'downloading' ? { label: 'Downloading update…', enabled: false }
@@ -595,6 +632,7 @@ ipcMain.handle('wallpapers:list', () => getPacks().map((p) => {
     preview: p.preview ? pathToFileURL(p.preview).href : null,
     onScreens, active: onScreens.length > 0,
     locked: !!p.locked, unlocked: isUnlocked(p), price: p.price || '', store: p.store || '',
+    msStoreId: p.msStoreId || null,
   };
 }));
 ipcMain.handle('wallpapers:getActive', () => primaryPackId());
@@ -657,6 +695,21 @@ ipcMain.handle('app:getVersion', () => app.getVersion());
 // --- store / licensing IPC --------------------------------------------------
 ipcMain.handle('store:bundle', () => (STORE && STORE.bundle) || { productId: null, price: '', store: '' });
 ipcMain.handle('store:checkout', (_e, url) => { if (url) shell.openExternal(String(url)); return true; });
+ipcMain.handle('app:isStoreBuild', () => !!process.windowsStore);
+ipcMain.handle('store:purchase', async (_e, storeId) => {
+  if (!process.windowsStore || !msstore.available()) return { ok: false, error: 'not the Microsoft Store build' };
+  if (!storeId) return { ok: false, error: 'no store id' };
+  let hwnd = '0';
+  try {
+    const win = launcherWin && !launcherWin.isDestroyed() ? launcherWin : null;
+    if (win) hwnd = win.getNativeWindowHandle().readBigInt64LE(0).toString();
+  } catch (e) { hwnd = '0'; }
+  const res = await msstore.purchase(storeId, hwnd);
+  if (res && res.ok && (res.status === 'Succeeded' || res.status === 'AlreadyPurchased')) {
+    await refreshMsOwnership();
+  }
+  return res;
+});
 ipcMain.handle('license:activate', async (_e, key) => {
   const res = await license.validateAndActivate(key, 'SamuelWize Wallpapers');
   if (!res.ok) return { ok: false, error: res.error };
@@ -694,6 +747,8 @@ if (!gotInstanceLock) {
 app.whenReady().then(() => {
   Menu.setApplicationMenu(null);
   config = loadConfig();
+  msOwned = Array.isArray(config.msOwned) ? config.msOwned : [];
+  refreshMsOwnership(); // async; populates when the Store responds (Store build only)
   // Migrate the old single-active model to per-display assignments.
   if (!config.displayPacks) {
     config.displayPacks = {};

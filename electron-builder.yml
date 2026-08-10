@@ -1,0 +1,71 @@
+# ===========================================================================
+# Profile: WEB  (GitHub releases + Lemon Squeezy direct sales)
+# Build with:  npm run dist:web   (or dist / dist:win / dist:mac / dist:linux)
+# Output:      dist/
+# Updater:     ON  (electron-updater pulls from the GitHub feed below)
+# ---------------------------------------------------------------------------
+# This is the channel for installers you host yourself / sell directly.
+# The Microsoft Store channel lives in electron-builder.store.yml.
+# ===========================================================================
+appId: com.samuelwize.wallpapers
+productName: SamuelWize Wallpapers
+
+publish:
+  - provider: github
+    owner: LazyHalo
+    repo: samuelwize-wallpapers
+
+files:
+  - main.js
+  - preload.js
+  - static-viewer.html
+  - core/**
+  - launcher/**
+  - build/icon.png
+  # Ships ONLY released packs: 2 free samplers + 7 paid packs with live Lemon
+  # Squeezy links. Unreleased packs (no checkout URL yet) are excluded. Keep this
+  # list in sync with electron-builder.store.yml; add a pack here when it goes live.
+  - wallpapers/cloud-kingdom/**      # free
+  - wallpapers/golden-road/**        # free
+  - wallpapers/baobab-circuit/**     # £2.99  productId 1152430
+  - wallpapers/coast-to-coast/**     # £2.99  productId 1152295
+  - wallpapers/dungeon-dash/**       # £2.99  productId 1152426
+  - wallpapers/floating-world/**     # £2.99  productId 1152390
+  - wallpapers/last-light/**         # £2.99  productId 1153908
+  - wallpapers/six-gates-of-doom/**  # £2.99  productId 1152793
+  - wallpapers/star-cruise/**        # £2.99  productId 1152369
+  # IN DEVELOPMENT — "The Museum Between Worlds" M1 greybox engine playground.
+  # core/registry.js auto-discovers it for local `npm start`; uncomment the two
+  # lines below to bundle it into a packaged web build once it's ready to ship.
+  # - wallpapers/museum-between-worlds/**
+  # - "!wallpapers/museum-between-worlds/docs/**"   # keep the living-docs suite out of shipped builds
+
+asarUnpack:
+  - "**/node_modules/koffi/**"
+
+directories:
+  output: dist
+  buildResources: build
+
+win:
+  target:
+    - nsis
+    - portable
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  shortcutName: SamuelWize Wallpapers
+
+mac:
+  target:
+    - dmg
+    - zip
+  category: public.app-category.games
+
+linux:
+  target:
+    - AppImage
+    - deb
+  category: Game

@@ -1079,7 +1079,10 @@ window.__wp = {
   lockWorld:function(i){ window.__lockWorld=i; if(i>=0){ loadWorld(i); G.mode='attract'; G.titleCard=0; } },
   showTitle:function(b){ window.__showTitle=!!b; },
   setHud:function(b){ document.body.classList.toggle('hud-off', !b); },
-  setScan:function(b){ document.body.classList.toggle('scan-off', !b); }
+  setScan:function(b){ document.body.classList.toggle('scan-off', !b); },
+  /* Play-mode hooks: the host (Ctrl+Alt+P) calls these to hand control to the user / give it back. */
+  play:function(){ if(G.mode==='attract') startLive(); },
+  release:function(){ initAttract(); }
 };
 
 /* pause render + audio when the desktop is hidden (saves CPU/GPU) */

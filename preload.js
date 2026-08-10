@@ -24,6 +24,8 @@ contextBridge.exposeInMainWorld('wallpaperApp', {
   getVersion: () => ipcRenderer.invoke('app:getVersion'),
   getBundle: () => ipcRenderer.invoke('store:bundle'),
   checkout: (url) => ipcRenderer.invoke('store:checkout', url),
+  isStoreBuild: () => ipcRenderer.invoke('app:isStoreBuild'),
+  purchaseStore: (storeId) => ipcRenderer.invoke('store:purchase', storeId),
   activateLicense: (key) => ipcRenderer.invoke('license:activate', key),
   getUpdateStatus: () => ipcRenderer.invoke('app:getUpdateStatus'),
   checkForUpdates: () => ipcRenderer.invoke('app:checkForUpdates'),

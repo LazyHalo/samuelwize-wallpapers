@@ -33,6 +33,13 @@
     padding:7px 9px;font-family:'Press Start 2P',monospace;font-size:8px;cursor:pointer}
   #bar button:hover{border-color:var(--gold);color:var(--gold)}
   #bar button.rec{color:#ff6b6b;border-color:#ff6b6b}
+  /* sound toggle — matches the Cloud Kingdom pack's control so the two free
+     packs behave identically. .hud so toggleHud() hides it with everything
+     else; pointer-events restored because .hud disables them. */
+  #snd{position:absolute;bottom:12px;left:16px;z-index:5;pointer-events:auto;
+    background:rgba(27,26,20,.9);color:var(--bone);border:2px solid rgba(168,154,110,.5);
+    padding:7px 9px;font-family:'Press Start 2P',monospace;font-size:8px;cursor:pointer}
+  #snd:hover{border-color:var(--gold);color:var(--gold)}
   #recDot{position:absolute;top:48px;right:18px;color:#ff6b6b;font-size:9px;display:none}
   @keyframes softpulse{0%,100%{opacity:1}50%{opacity:.6}}
   #recDot.on{display:block;animation:softpulse 2.4s ease-in-out infinite}
@@ -67,7 +74,14 @@
     <button id="btnHud">HUD</button>
   </div>
   <div id="recDot">&#9679; REC</div>
+  <button id="snd" class="hud">&#9834; SOUND: OFF</button>
 </div>
+
+<!-- The pack has always shipped assets/Audio/golden-road.mp3; nothing ever played
+     it. Wired 1 Aug 2026 to match the Cloud Kingdom pack. -->
+<audio id="song-audio" loop preload="auto">
+  <source src="assets/Audio/golden-road.mp3" type="audio/mpeg">
+</audio>
 
 <script>
 (function(){
@@ -649,6 +663,24 @@ function renderTransition(){ const tr=game.trans; const cols=24, cw=W/cols;
   for(let i=0;i<cols;i++){ const h=H*amt; const yy=(i%2===0)?0:H-h; ctx.fillRect(i*cw,yy,Math.ceil(cw),h); }
 }
 
+// ===== SOUND =====
+// Mirrors the Cloud Kingdom pack: off by default, one click to enable, volume
+// and on/off both settable from the app via the Lively property contract.
+const song=document.getElementById('song-audio'), sndBtn=document.getElementById('snd');
+let soundOn=false;
+function setSound(on){
+  soundOn=!!on;
+  if(sndBtn) sndBtn.innerHTML='&#9834; SOUND: '+(soundOn?'ON':'OFF');
+  try{ if(soundOn){ song.play().catch(function(){}); } else { song.pause(); } }catch(e){}
+}
+function setVolume(v){ try{ song.volume=Math.max(0,Math.min(1,v)); }catch(e){} }
+if(sndBtn) sndBtn.onclick=function(){ setSound(!soundOn); };
+// don't leave the track running when the desktop hides the wallpaper
+document.addEventListener('visibilitychange', function(){
+  if(document.hidden){ try{ song.pause(); }catch(e){} }
+  else if(soundOn){ try{ song.play().catch(function(){}); }catch(e){} }
+});
+
 // ===== HUD / BUTTONS =====
 function updateScore(){ document.getElementById('score').textContent=String(game.score).padStart(6,'0'); }
 function updateHP(){ document.getElementById('hpf').style.width=game.hp+'%'; }
@@ -686,6 +718,8 @@ window.livelyPropertyListener = function(name, val){
     if(!n){ setMode('auto'); }                 // 0 / empty -> attract, auto-cycle
     else { loadStage(((n - 1) % NS + NS) % NS); game.mode = 'hold'; }  // hold one stage
   }
+  else if(name === 'audio'){  setSound(!!val); }
+  else if(name === 'volume'){ setVolume((+val)/100); }
 };
 })();
 </script>

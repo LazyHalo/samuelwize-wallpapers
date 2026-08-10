@@ -15,14 +15,50 @@
       "label": "Stage",
       "default": 0,
       "values": [
-        { "value": 0, "label": "Attract (auto-cycle)" },
-        { "value": 1, "label": "1 — Viking Shores" },
-        { "value": 2, "label": "2 — Neon City" },
-        { "value": 3, "label": "3 — Cursed Tomb" },
-        { "value": 4, "label": "4 — War" },
-        { "value": 5, "label": "5 — Jungle" },
-        { "value": 6, "label": "6 — Deep Space" }
+        {
+          "value": 0,
+          "label": "Attract (auto-cycle)"
+        },
+        {
+          "value": 1,
+          "label": "1 — Viking Shores"
+        },
+        {
+          "value": 2,
+          "label": "2 — Neon City"
+        },
+        {
+          "value": 3,
+          "label": "3 — Cursed Tomb"
+        },
+        {
+          "value": 4,
+          "label": "4 — War"
+        },
+        {
+          "value": 5,
+          "label": "5 — Jungle"
+        },
+        {
+          "value": 6,
+          "label": "6 — Deep Space"
+        }
       ]
+    },
+    {
+      "key": "audio",
+      "type": "bool",
+      "label": "Play ambient song",
+      "default": false
+    },
+    {
+      "key": "volume",
+      "type": "int",
+      "label": "Volume",
+      "default": 55,
+      "min": 0,
+      "max": 100,
+      "step": 1
     }
   ]
 }
