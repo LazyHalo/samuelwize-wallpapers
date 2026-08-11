@@ -1,0 +1,41 @@
+# Line-ending policy — added 11 Aug 2026.
+#
+# Without this, `git status` reported 1,877 changed lines across three files
+# that were byte-identical in content. An editor had rewritten them with CRLF,
+# git had them stored as LF, and every single line read as modified. Phantom
+# diffs that size make real changes impossible to see, which is the whole point
+# of having version control.
+#
+# `text=auto` means: store text as LF inside the repo, check it out however the
+# platform prefers. Windows editors stay happy; the repo stays consistent.
+
+* text=auto
+
+# Shell scripts MUST keep LF even on Windows — they run under Git Bash, and a
+# CRLF shebang line makes bash fail with a cryptic "\r: command not found".
+*.sh    text eol=lf
+*.bash  text eol=lf
+
+# Batch and PowerShell are the reverse — they want CRLF.
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+*.ps1   text eol=crlf
+
+# Binaries: never touch. Line-ending conversion corrupts them silently.
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.ico   binary
+*.mp3   binary
+*.mp4   binary
+*.mov   binary
+*.ttf   binary
+*.otf   binary
+*.woff  binary
+*.woff2 binary
+*.pfx   binary
+*.appx  binary
+*.msix  binary
+*.zip   binary
+*.node  binary
