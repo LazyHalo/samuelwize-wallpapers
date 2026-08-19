@@ -7,6 +7,7 @@ const { autoUpdater } = require('electron-updater');
 const registry = require('./core/registry');
 const license = require('./core/license');
 const msstore = require('./core/msstore');
+const { fitToDisplay } = require('./core/display-fit');
 
 // Store / monetization config (the "unlock everything" bundle). Per-pack store details
 // live in each pack's wallpaper.json (locked/price/store/productId).
@@ -352,7 +353,17 @@ function enterPlayMode(displayId) {
 
   if (workerw) { try { workerw.detach(win); } catch (e) {} }
   try {
-    win.setBounds(disp.bounds);          // DIP bounds for this monitor
+    // Cover the monitor in ITS OWN pixels. A plain setBounds(disp.bounds) is wrong here:
+    // the window just came out of WorkerW and still carries the desktop's (primary
+    // monitor's) DPI context, so on a mixed-DPI setup it converts with the wrong scale
+    // factor and lands short — 1536x864 on a 1920x1080 @100% screen beside a @125%
+    // primary, which both leaves the real wallpaper showing around the edges and puts the
+    // packs' 480x270 canvas on a 3.2x upscale instead of a clean 4x. See core/display-fit.js.
+    const fit = fitToDisplay(win, disp);
+    if (!fit.ok) {
+      console.warn('[playmode] window did not fill display ' + displayId +
+        ' — wanted ' + JSON.stringify(fit.target) + ', got ' + JSON.stringify(fit.got));
+    }
     win.setSkipTaskbar(false);
     win.setAlwaysOnTop(true, 'screen-saver');
     win.show();

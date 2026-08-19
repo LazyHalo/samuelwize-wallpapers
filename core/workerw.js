@@ -146,6 +146,18 @@ function detach(win) {
   }
 }
 
+// The window's rect in PHYSICAL screen pixels, or null if it can't be read. Lets callers
+// verify that a resize actually landed where they asked for it (see core/display-fit.js),
+// which Electron's own DIP-based getBounds() cannot tell them.
+function windowRect(win) {
+  if (!init() || !win || win.isDestroyed?.()) return null;
+  try {
+    const r = {};
+    if (!fns.GetWindowRect(hwndOf(win), r)) return null;
+    return { x: r.left | 0, y: r.top | 0, width: (r.right - r.left) | 0, height: (r.bottom - r.top) | 0 };
+  } catch (e) { return null; }
+}
+
 // Set the real Windows desktop wallpaper (persists outside our app). imgPath must be a
 // local file. Returns true on success.
 function setDesktopWallpaper(imgPath) {
@@ -208,6 +220,6 @@ function isLeftButtonDown() {
 }
 
 module.exports = {
-  init, attach, detach, setDesktopWallpaper, isFullscreenForeground,
+  init, attach, detach, windowRect, setDesktopWallpaper, isFullscreenForeground,
   isDesktopForeground, isLeftButtonDown, isAvailable: () => init(),
 };
