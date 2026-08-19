@@ -107,7 +107,7 @@ function tri(x1,y1,x2,y2,x3,y3,c){ctx.fillStyle=c;ctx.beginPath();ctx.moveTo(x1,
 const game={
   mode:'auto', stage:0, stageT:0, cycle:48, t:0,
   score:0, hp:100, worldX:0, scroll:0,
-  hudOn:true, lastInput:0, shooting:false,
+  hudOn:true, lastInput:0, shooting:false, titlecard:false,
   enemies:[], bullets:[], ebullets:[], fx:[], pickups:[],
   trans:null,
 };
@@ -487,10 +487,16 @@ addEventListener('keyup',e=>{keys[e.code]=false;});
 cv.addEventListener('click',()=>{ if(game.mode!=='play') setMode('play'); });
 function heroJump(){ if(game.mode!=='play')return; if(hero.z<=0){ hero.vz=170; } }
 
+// The title card only ever shows in attract mode, and only if the user asked for it.
+// On a real desktop the wallpaper never gets input, so it never leaves attract mode —
+// without the opt-in this overlay would sit on the screen forever.
+function applyCenter(){
+  document.getElementById('center').style.opacity=(game.titlecard && game.mode!=='play')?1:0;
+}
 function setMode(m){
   game.mode=m;
   document.getElementById('mode').textContent=m==='play'?'● LIVE PLAY':'ATTRACT MODE';
-  document.getElementById('center').style.opacity=m==='play'?0:1;
+  applyCenter();
 }
 function toggleMode(){ setMode(game.mode==='play'?'auto':'play'); }
 function stageTo(i){ startTransition(()=>loadStage(i)); }
@@ -716,10 +722,11 @@ window.livelyPropertyListener = function(name, val){
   if(name === 'stage'){
     var n = (typeof val === 'string') ? parseInt(val, 10) : val;
     if(!n){ setMode('auto'); }                 // 0 / empty -> attract, auto-cycle
-    else { loadStage(((n - 1) % NS + NS) % NS); game.mode = 'hold'; }  // hold one stage
+    else { loadStage(((n - 1) % NS + NS) % NS); game.mode = 'hold'; applyCenter(); }  // hold one stage
   }
   else if(name === 'audio'){  setSound(!!val); }
   else if(name === 'volume'){ setVolume((+val)/100); }
+  else if(name === 'titlecard'){ game.titlecard = !!val; applyCenter(); }
 };
 })();
 </script>
