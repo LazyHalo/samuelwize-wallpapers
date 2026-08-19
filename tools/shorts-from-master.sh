@@ -92,7 +92,11 @@ fi
 CTAE="${CTA//\\/\\\\}"; CTAE="${CTAE//:/\\:}"; CTAE="${CTAE//%/\\%}"
 FG="$FG;[wl]drawtext=fontfile=_pixel.ttf:text='${CTAE}':fontcolor=${WHITE}:fontsize=26:x=(w-text_w)/2:y=h-90:box=1:boxcolor=${BG}@0.5:boxborderw=12[v]"
 
-TOTAL="$DUR"; [ "$LOOP" = "boomerang" ] && TOTAL=$((DUR*2))
+# awk, not $((...)): bash arithmetic is integer-only and dies on a fractional dur
+# ("4.2*2: invalid arithmetic operator"), which under set -e kills the row. Integers
+# still print as integers, so existing cut lists are byte-identical.
+TOTAL="$DUR"
+[ "$LOOP" = "boomerang" ] && TOTAL=$(awk -v d="$DUR" 'BEGIN{t=d*2; printf (t==int(t))?"%d":"%g", t}')
 BASE="$A/_base.mp4"
 ffmpeg -y -ss "$START" -t "$DUR" -i "$MASTER" -i "$LOGO" \
   -filter_complex "$FG" -map "[v]" -an \

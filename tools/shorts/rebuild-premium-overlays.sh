@@ -54,7 +54,9 @@ render_pack coast-to-coast      "$DA/wallpapers/coast-to-coast/assets/Audio/Coas
 render_pack star-cruise         "$DA/wallpapers/star-cruise/assets/Audio/star-cruise.mp3"                    blur  0 sc-patrol sc-which sc-engine
 render_pack dungeon-dash        "$DA/wallpapers/dungeon-dash/assets/Audio/Dungeon-Dash.mp3"                  blur  0 dd-traps dd-rate dd-engine
 render_pack baobab-circuit      "$DA/wallpapers/baobab-circuit/assets/Audio/Echoes-of-the-Baobab-Circuit.mp3" blur 0 bc-poachers bc-which bc-engine
-render_pack floating-world      "$DA/wallpapers/floating-world/assets/Audio/Aetherdrift.mp3"                 blur  0 lantern-which firefly-engine dandelion-calm sakura-behind
+# floating-world clip names changed 2026-08-15 when the cut list was rebuilt per-scene:
+# lantern-which -> lantern-night, firefly-engine -> firefly-dusk, sakura-behind dropped.
+render_pack floating-world      "$DA/wallpapers/floating-world/assets/Audio/Aetherdrift.mp3"                 blur  0 lantern-night firefly-dusk dandelion-calm snow-cursor
 render_pack star-cruise-cockpit "$DA/wallpapers/star-cruise-cockpit/soundtrack.mp3"                          blur  0 sk-which sk-engine sk-behind sk-fly
 render_pack last-light          "$DA/wallpapers/last-light/assets/Audio/last-light.mp3"                      blur  1 ll-pov ll-engine
 render_pack six-gates-of-doom   "$DA/wallpapers/six-gates-of-doom/assets/Audio/Apocalypse-of-Eternity.mp3"   blur  1 sg-rate sg-engine

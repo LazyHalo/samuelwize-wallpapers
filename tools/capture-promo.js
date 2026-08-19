@@ -24,6 +24,22 @@ const PACK = path.join(__dirname, '..', 'wallpapers', PACK_ID);
 const ENTRY = 'file://' + path.join(PACK, 'index.html').replace(/\\/g, '/');
 const PRELOAD = path.join(__dirname, 'preload-capture.js');
 const GIF_SCENE = parseInt(process.env.SCENE || '1', 10); // 1-6, which scene the gif loops
+// SCENE_API=wp -> switch scenes via window.__wp.setWorld(n) instead of a Digit keypress.
+// Ambient packs (floating-world) have NO keydown handler at all — the default key
+// dispatch is a silent no-op there, so the capture just records the pack's own
+// auto-cycle and every clip comes out labelled with the wrong world. Opt-in, because
+// pixel-souls/pixel-souls-3d expose setWorld AND handle keys, and must keep using keys.
+const SCENE_API = (process.env.SCENE_API || 'key').toLowerCase();
+// ROLL="<world>:<secs>[,<world>:<secs>…]" -> after the locked tour, append "rolling"
+// segments to the same master: lock to <world>, then release to auto-cycle and film the
+// pack's OWN cross-fade into the next world. The locked tour hard-cuts between scenes
+// (setWorld cancels any in-flight transition), so the drift between worlds — the thing
+// the pack is actually sold on — never appears in it otherwise.
+// ROLL_PRIME is page-context JS run at the instant of release, for skipping a long idle
+// dwell. floating-world holds 20s then fades over 2.4s, so ROLL_PRIME='holdT=18.5' cues
+// the fade 1.5s in. The transition filmed is entirely the pack's own; only the wait is cut.
+const ROLL = (process.env.ROLL || '').trim();
+const ROLL_PRIME = process.env.ROLL_PRIME || '';
 
 const CFG = MODE === 'gif'
   ? { W: 480, H: 270, fps: 20, dir: 'gif' }
@@ -77,7 +93,21 @@ async function main() {
   const run = async (frames) => {
     for (let i = 0; i < frames; i++) { await js(`__cap.step(${STEP})`); await grab(); }
   };
-  const scene = s => js(`window.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit${s}'}))`);
+  const scene = s => js(SCENE_API === 'wp'
+    ? `(function(){
+         if (!window.__wp || typeof window.__wp.setWorld !== 'function')
+           throw new Error('SCENE_API=wp but pack exposes no __wp.setWorld');
+         window.__wp.setWorld(${s});
+       })(); void 0`
+    : `window.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit${s}'}))`);
+  // Assert the switch actually took, rather than silently touring one world six times.
+  const assertScene = async s => {
+    if (SCENE_API !== 'wp') return;
+    // CFG is a top-level `const`, so it's a lexical global and NOT a window property —
+    // window.CFG is undefined. Read the bare binding.
+    const got = await js(`(typeof CFG !== 'undefined' ? CFG.world : null)`);
+    if (got !== s) throw new Error(`scene ${s} requested but CFG.world=${got}`);
+  };
   // title card (#center) exists on most packs; fade it via opacity, ignore if absent
   const setCenter = o => js(`(function(){var c=document.getElementById('center'); if(c) c.style.opacity=${o};})()`);
 
@@ -98,8 +128,25 @@ async function main() {
     for (let s = 1; s <= 6; s++) {
       await scene(s);
       for (let i = 0; i < 8; i++) await js(`__cap.step(${STEP})`); // settle transition
+      await assertScene(s);
       await run(150);               // 5s gameplay per scene
       console.log('scene ' + s + ' done, frames=' + n);
+    }
+
+    // rolling segments, appended after the locked tour so one master serves both
+    for (const seg of ROLL.split(',').filter(Boolean)) {
+      const [w, secs] = seg.split(':').map(Number);
+      if (!(w >= 1 && w <= 6) || !(secs > 0)) throw new Error(`bad ROLL segment: "${seg}"`);
+      await scene(w);
+      for (let i = 0; i < 8; i++) await js(`__cap.step(${STEP})`); // settle onto the start world
+      await assertScene(w);
+      // release the lock -> pack resumes its own auto-cycle and transitions on its own clock
+      await js(SCENE_API === 'wp'
+        ? `window.__wp.setWorld(0); void 0`
+        : `window.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit0'}))`);
+      if (ROLL_PRIME) await js('(function(){' + ROLL_PRIME + '})(); void 0');
+      await run(Math.round(secs * CFG.fps));
+      console.log('roll from world ' + w + ' done (' + secs + 's), frames=' + n);
     }
   }
 

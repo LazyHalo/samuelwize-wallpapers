@@ -1,10 +1,31 @@
 # Aetherdrift: Kingdom of the Floating World — Shorts cut list (hero pack).
 # name <TAB> start <TAB> dur <TAB> loop <TAB> hook   (REAL tabs; '#' lines ignored)
-# Master = 4s title + 6x5s worlds (sakura/maple/snow/firefly/dandelion/lantern).
-sakura-isagame	5	10	boomerang	MY WALLPAPER|IS A GAME
-sakura-behind	5	12	none	THIS RUNS|BEHIND MY|DESKTOP ICONS
-maple-pov	10	10	boomerang	POV: YOUR|DESKTOP IS|ALIVE
-snow-cursor	15	10	boomerang	MY CURSOR|MOVES THE|SNOW
-firefly-engine	20	12	none	WALLPAPER|ENGINE? TRY|THIS INSTEAD
-dandelion-calm	25	12	boomerang	5 SECONDS|OF CALM|FOR YOUR PC
-lantern-which	30	10	none	WHICH WORLD|SHOULD I|MAKE NEXT?
+#
+# REQUIRES the roll-enabled capture — this list will NOT line up with a plain tour:
+#   SCENE_API=wp ROLL="3:8,5:8" ROLL_PRIME='holdT=18.5' \
+#     node_modules/.bin/electron tools/capture-promo.js floating-world video
+#
+# Master layout (30fps, 1500 frames, 50s total):
+#   title      0-4
+#   sakura     4-9     maple      9-14    snow    14-19
+#   firefly   19-24    dandelion 24-29    lantern 29-34
+#   roll A    34-42   snow -> firefly   (1.5s snow, 2.4s cross-fade, then firefly)
+#   roll B    42-50   dandelion -> lantern
+#
+# REBUILT 2026-08-15 (twice). First pass: the old list used 10-12s durations against 5s
+# scenes, so every clip spanned 2-3 worlds and drifted off its own name — firefly-engine.mp4
+# was 12s of the maple world start to finish. Second pass: dropped sakura and maple entirely
+# (already aired on Days 1/21/31/41/51) and spent all six cuts on the four worlds nobody has
+# actually seen. Firefly and Lantern get a second appearance as ROLLING cuts that show the
+# cross-fade between worlds — the pack's headline feature, and absent from the locked tour
+# because setWorld() cancels any in-flight transition.
+#
+# DO NOT raise dur above 4 on the locked cuts — the scenes are only 5s, and overrunning the
+# window is exactly how maple footage ended up named "firefly".
+# DO NOT boomerang the rolls — reversing a cross-fade reads as a glitch.
+snow-cursor	14.6	4	boomerang	MY CURSOR|MOVES THE|SNOW
+firefly-dusk	19.6	4	boomerang	FIREFLIES|ON MY|DESKTOP
+dandelion-calm	24.6	4	boomerang	5 SECONDS|OF CALM|FOR YOUR PC
+lantern-night	29.6	4	boomerang	POV: YOUR|DESKTOP IS|ALIVE
+firefly-roll	34.2	7.5	none	SIX WORLDS|THAT DRIFT|INTO EACH OTHER
+lantern-roll	42.2	7.5	none	WHICH WORLD|SHOULD I|MAKE NEXT?
