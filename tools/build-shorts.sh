@@ -21,6 +21,18 @@ mkdir -p "$OUT"
 
 [ -f "$LIST" ] || { echo "no cut list: $LIST  (copy shorts/_template.tsv)"; exit 1; }
 
+# Overlay honesty. _short-overlays.sh defaults to the FREE-pack copy ("Free on the
+# Microsoft Store" / "you can play - free"), which on a premium world reads as though
+# that world were free. Only the two starter worlds are free; everything else is a paid
+# add-on, so default to the premium copy and opt IN to the free copy by pack id.
+# Fail-safe direction: a pack nobody listed gets the honest-but-conservative wording.
+# (Regression: the Star Cruise II rebuild of 2026-08-11 shipped the free copy this way.)
+case "$PACK" in
+  cloud-kingdom|golden-road) ;;                                   # genuinely free worlds
+  *) export OV_BADGE_TEXT="${OV_BADGE_TEXT:-Free app on Microsoft Store}"
+     export OV_HEAD2="${OV_HEAD2:-2 free worlds inside}" ;;
+esac
+
 # 1. silent 16:9 master from the captured frame sequence (reused by every Short)
 MASTER="$ROOT/desktop-app/.cap/$PACK/_short_master.mp4"
 ffmpeg -y -framerate 30 -i "$FRAMES" -c:v libx264 -pix_fmt yuv420p -r 30 -an "$MASTER"
@@ -31,7 +43,10 @@ while IFS=$'\t' read -r name start dur loop hook; do
   case "$name" in \#*) continue;; esac
   echo "== short: $name (start=$start dur=$dur loop=$loop) =="
   # one bad clip shouldn't abort the whole batch
-  bash "$SDIR/shorts-from-master.sh" "$MASTER" "$SONG" "$OUT" "$name" "$hook" "$start" "$dur" "$loop" \
+  # </dev/null is load-bearing: ffmpeg inside the child reads stdin, which is the cut
+  # list here, so without it the child swallows the remaining rows and the batch stops
+  # after the first clip -- silently, and looking like a success.
+  bash "$SDIR/shorts-from-master.sh" "$MASTER" "$SONG" "$OUT" "$name" "$hook" "$start" "$dur" "$loop" </dev/null \
     || echo "!! FAILED: $name (skipped)"
 done < "$LIST"
 
