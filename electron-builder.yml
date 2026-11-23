@@ -1,4 +1,9 @@
 # ===========================================================================
+# ⛔ RETIRED 18 Nov 2026 — DO NOT BUILD OR PUBLISH.
+#    Lemon Squeezy shuts down 31 Mar 2027 and the web channel is closed.
+#    The Microsoft Store (electron-builder.store.yml) is the ONLY release channel.
+#    See business-os/LEMON-SQUEEZY-SHUTDOWN.md.
+# ===========================================================================
 # Profile: WEB  (GitHub releases + Lemon Squeezy direct sales)
 # Build with:  npm run dist:web   (or dist / dist:win / dist:mac / dist:linux)
 # Output:      dist/
