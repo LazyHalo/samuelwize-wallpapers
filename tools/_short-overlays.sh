@@ -77,5 +77,5 @@ ov_build_assets() {
   ffmpeg -y -i "$logo" -vf "scale=230:-1" "$d/logo_end.png" 2>/dev/null
   ov_make_plate "$d/head1.png" "$OV_HEAD1"                  48 "$OV_FONT_SANS" "$OV_WHITE"
   ov_make_plate "$d/head2.png" "$OV_HEAD2"                  48 "$OV_FONT_SANS" "$OV_GOLD"
-  ov_make_plate "$d/url.png"   "samuelwizewallpapers.co.uk" 36 "$OV_FONT_SANS" "$OV_WHITE"
+  ov_make_plate "$d/url.png"   "${OV_URL:-samuelwizewallpapers.co.uk}" 36 "$OV_FONT_SANS" "$OV_WHITE"   # OV_URL: Dorothy's music-film drafts (27 Nov 2026)
 }

@@ -184,6 +184,17 @@ async function main() {
   }
   console.log('[ep] settings delivered as the app would:', JSON.stringify(delivered));
 
+  // --eval "<js>" — put the pack into a STATE a real player can reach, before recording.
+  // Added for EP02's S05: the Museum hub shows Wisp as a guide beside the next unrestored
+  // painting, and the series rule is that he never appears inside pack footage before the
+  // reveal. With all six paintings restored — the state the game ends in — there is no guide.
+  // Use it for reachable states only; it is not a way to change how a pack draws.
+  const EVAL = argOf('--eval', null);
+  if (EVAL) {
+    await js(EVAL);
+    console.log('[ep] --eval applied:', EVAL);
+  }
+
   // Mute the element only, so nothing plays while the virtual clock is stepped.
   await js(`var a=document.getElementById('song-audio'); if(a){ a.muted=true; }`);
 
